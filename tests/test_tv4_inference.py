@@ -41,13 +41,37 @@ def test_sliding_inference_samples_and_scores_windows():
         row = inference.process_frame(frame, frame_index, frame_index / 30)
         if row is not None:
             rows.append(row)
+    rows.extend(inference.flush())
 
-    assert len(rows) == 2
-    assert [row["frame_index"] for row in rows] == [70, 150]
-    assert [row["timestamp_seconds"] for row in rows] == [70 / 30, 150 / 30]
+    assert len(rows) == 4
+    assert [row["frame_index"] for row in rows] == [0, 80, 160, 230]
+    assert [row["timestamp_seconds"] for row in rows] == [
+        0,
+        80 / 30,
+        160 / 30,
+        230 / 30,
+    ]
+    assert rows[0]["inference_timestamp_seconds"] == 80 / 30
     assert all(row["predicted_class"] == "Abuse" for row in rows)
     assert all(row["raw_score"] > 0.9 for row in rows)
     assert model.seen_shape == (1, 3, 16, 8, 8)
+
+
+def test_sliding_inference_flushes_right_edge_with_center_aligned_timestamps():
+    cfg = {"data": {"frame_step": 1, "clip_len": 4, "clip_stride": 2, "input_size": 8}}
+    inference = SlidingWindowInference(cfg, checkpoint=None, model=FixedLogits())
+    frame = np.zeros((8, 8, 3), dtype=np.uint8)
+
+    rows = []
+    for frame_index in range(5):
+        row = inference.process_frame(frame, frame_index, frame_index / 10)
+        if row is not None:
+            rows.append(row)
+    rows.extend(inference.flush())
+
+    assert [row["frame_index"] for row in rows] == [0, 2, 4]
+    assert [row["timestamp_seconds"] for row in rows] == [0.0, 0.2, 0.4]
+    assert inference.flush() == []
 
 
 def test_sliding_inference_smooths_scores():
@@ -92,8 +116,12 @@ def test_video_pipeline_writes_timestamped_csv(monkeypatch, tmp_path):
     inference = SlidingWindowInference(cfg, checkpoint=None, model=FixedLogits())
     output = tmp_path / "scores.csv"
 
-    assert export_video_scores("fake.mp4", inference, output) == 2
+    assert export_video_scores("fake.mp4", inference, output) == 3
     lines = output.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "timestamp_seconds,frame_index,score,raw_score,predicted_class,class_confidence"
-    assert [line.split(",")[1] for line in lines[1:]] == ["0", "2"]
-    assert [line.split(",")[0] for line in lines[1:]] == ["0.0", "1.0"]
+    assert lines[0] == (
+        "timestamp_seconds,inference_timestamp_seconds,frame_index,score,"
+        "raw_score,predicted_class,class_confidence"
+    )
+    assert [line.split(",")[2] for line in lines[1:]] == ["0", "2", "3"]
+    assert [line.split(",")[0] for line in lines[1:]] == ["0.0", "1.0", "1.5"]
+    assert [line.split(",")[1] for line in lines[1:]] == ["0.5", "1.5", "1.5"]
