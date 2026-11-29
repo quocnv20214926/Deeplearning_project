@@ -11,7 +11,7 @@ import streamlit as st
 import torch
 from streamlit_webrtc import WebRtcMode, create_video_source_track, webrtc_streamer
 
-from app.alerts import threshold_alerts
+from app.alerts import EventRecorder, browser_compatible_clip_path, list_recent_events
 from app.inference import SlidingWindowInference
 from app.live_video import LiveVideoProcessor
 from app.video_source import VideoSource
@@ -37,6 +37,10 @@ for key, initial in (
     ("last_frame_index", -1),
     ("active_source_type", None),
     ("live_video_processor", None),
+    ("event_recorder", None),
+    ("selected_event_media", None),
+    ("hidden_event_ids", set()),
+    ("uploaded_input_finished", False),
     ("source_generation", 0),
     ("config_notice", None),
 ):
@@ -59,6 +63,9 @@ def stop_video():
     processor = st.session_state.live_video_processor
     if processor is not None:
         processor.stop()
+    recorder = st.session_state.event_recorder
+    if recorder is not None and not recorder.close():
+        return False
 
     temp_path = st.session_state.temp_video_path
     if temp_path:
@@ -72,6 +79,8 @@ def stop_video():
     st.session_state.last_frame_index = -1
     st.session_state.active_source_type = None
     st.session_state.live_video_processor = None
+    st.session_state.event_recorder = None
+    st.session_state.uploaded_input_finished = False
     st.session_state.source_generation += 1
     return True
 
@@ -102,6 +111,12 @@ def on_inference_config_change():
             st.session_state.config_notice = (
                 "The video reader is still stopping. Try changing the settings again shortly."
             )
+
+
+def on_threshold_change():
+    recorder = st.session_state.event_recorder
+    if recorder is not None:
+        recorder.set_threshold(st.session_state.threshold)
 
 
 st.sidebar.header("Video Input")
@@ -138,6 +153,21 @@ mode = st.sidebar.selectbox(
     key="mode",
     on_change=on_inference_config_change,
 )
+device_options = {"CPU": "cpu"}
+if torch.cuda.is_available():
+    gpu_name = torch.cuda.get_device_name()
+    device_options[f"GPU: {gpu_name}"] = "cuda"
+default_device = next(
+    (label for label, value in device_options.items() if value == "cuda"), "CPU"
+)
+selected_device = st.sidebar.selectbox(
+    "Inference device",
+    list(device_options),
+    index=list(device_options).index(default_device),
+    key="device_choice",
+    on_change=on_inference_config_change,
+)
+device = device_options[selected_device]
 threshold = st.sidebar.slider(
     "Alert threshold",
     min_value=0.0,
@@ -145,6 +175,7 @@ threshold = st.sidebar.slider(
     value=0.5,
     step=0.01,
     key="threshold",
+    on_change=on_threshold_change,
 )
 smooth_window = st.sidebar.slider(
     "Score smoothing window",
@@ -157,8 +188,7 @@ smooth_window = st.sidebar.slider(
 
 config_name, model_name = MODEL_OPTIONS[model_label]
 checkpoint_path = ROOT / "weights" / f"{model_name}_{mode}.pt"
-device = "cuda" if torch.cuda.is_available() else "cpu"
-st.sidebar.caption(f"Device: {device}")
+st.sidebar.caption(f"Using: {device}")
 if not checkpoint_path.is_file():
     st.sidebar.warning(f"Checkpoint not found: {checkpoint_path}")
 
@@ -188,6 +218,7 @@ if start_button:
     temp_path = None
     video = None
     live_processor = None
+    event_recorder = None
     try:
         if source_type == "Upload Video":
             if uploaded_file is None:
@@ -216,6 +247,28 @@ if start_button:
                     smooth_window=smooth_window,
                 )
                 video = VideoSource(source).start()
+                score_interval = (
+                    inference.frame_step
+                    * inference.stride
+                    / video.fps
+                )
+                pre_event_seconds = 0.0
+                buffer_seconds = 5.0 + (smooth_window + 2) * score_interval
+                event_recorder = EventRecorder(
+                    output_dir=ROOT / "results" / "events",
+                    db_path=ROOT / "results" / "events.db",
+                    fps=video.fps,
+                    threshold=threshold,
+                    pre_seconds=pre_event_seconds,
+                    buffer_seconds=buffer_seconds,
+                    cooldown_seconds=5.0,
+                    trigger_count=3,
+                    clear_count=3,
+                    realtime_cooldown=source_type in {"Webcam", "RTSP"},
+                    source_path=(
+                        source if source_type == "Upload Video" else None
+                    ),
+                )
 
             st.session_state.video_source = video
             st.session_state.temp_video_path = temp_path
@@ -223,18 +276,23 @@ if start_button:
             st.session_state.score_rows = []
             st.session_state.inference_error = None
             st.session_state.last_frame_index = -1
+            st.session_state.uploaded_input_finished = False
             st.session_state.active_source_type = source_type
             live_processor = (
-                LiveVideoProcessor(video, inference)
+                LiveVideoProcessor(video, inference, alerts=event_recorder)
                 if source_type in {"Webcam", "RTSP"}
                 else None
             )
             st.session_state.live_video_processor = live_processor
+            st.session_state.event_recorder = event_recorder
+            st.session_state.event_buffer_seconds = buffer_seconds
             st.session_state.config_notice = None
             st.rerun()
     except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
         if live_processor is not None:
             live_processor.stop()
+        if event_recorder is not None:
+            event_recorder.close()
         if video is not None:
             video.stop()
         if temp_path:
@@ -287,6 +345,7 @@ events_placeholder = st.empty()
 
 def process_uploaded_frames(video):
     inference = st.session_state.inference
+    event_recorder = st.session_state.event_recorder
     for frame_number in range(64):
         success, frame, frame_index, timestamp = video.read_with_metadata(
             timeout=0.01 if frame_number == 0 else 0
@@ -297,6 +356,8 @@ def process_uploaded_frames(video):
             frame_index = st.session_state.get("last_frame_index", -1) + 1
             timestamp = frame_index / video.fps
         st.session_state.last_frame_index = frame_index
+        if event_recorder is not None:
+            event_recorder.add_frame(frame, timestamp, frame_index)
         if inference is not None and st.session_state.inference_error is None:
             try:
                 row = inference.process_frame(frame, frame_index, timestamp)
@@ -305,6 +366,22 @@ def process_uploaded_frames(video):
             else:
                 if row is not None:
                     append_score(row)
+                    if event_recorder is not None:
+                        event_recorder.add_score(row)
+    if (
+        video.is_ended()
+        and video.frames.empty()
+        and not st.session_state.uploaded_input_finished
+    ):
+        if inference is not None and st.session_state.inference_error is None:
+            for row in inference.flush():
+                append_score(row)
+                if event_recorder is not None:
+                    event_recorder.add_score(row)
+        if event_recorder is not None:
+            last_timestamp = max(0, st.session_state.last_frame_index) / video.fps
+            event_recorder.finish_input(last_timestamp)
+        st.session_state.uploaded_input_finished = True
 
 
 def drain_live_scores():
@@ -371,6 +448,9 @@ def display_monitoring():
         st.write(f"Device: {device}")
         st.write(f"Alert threshold: {threshold:.2f}")
         st.write(f"Score smoothing window: {smooth_window}")
+        recorder = st.session_state.event_recorder
+        if recorder is not None and recorder.get_error():
+            st.error(f"Event recording failed: {recorder.get_error()}")
         st.write(f"Scores retained: {len(rows)}")
 
     with scores_placeholder.container():
@@ -387,20 +467,105 @@ def display_monitoring():
             )
 
     with events_placeholder.container():
-        st.subheader("Detected Events")
-        if score_frame.empty:
-            st.info("No scored clips yet.")
+        st.subheader("Recorded Alert Events")
+        event_frame = list_recent_events(ROOT / "results" / "events.db")
+        if event_frame.empty:
+            st.info("No confirmed alert events have been recorded.")
+            st.session_state.selected_event_media = None
         else:
-            events = threshold_alerts(score_frame, threshold)
-            if events.empty:
-                st.success("No clips have crossed the alert threshold.")
+            hidden_event_ids = st.session_state.hidden_event_ids
+            visible_events = event_frame.loc[
+                ~event_frame["event_id"].astype(str).isin(hidden_event_ids)
+            ]
+            if visible_events.empty:
+                st.info("No visible alert events.")
             else:
-                st.warning(f"{len(events)} clip(s) crossed the alert threshold.")
-                columns = ["timestamp_seconds", "score"]
-                if mode == "cls":
-                    columns.append("predicted_class")
-                st.dataframe(events[columns], width="stretch", hide_index=True)
-            st.caption("Threshold alerts are for demonstration and require human review.")
+                if st.button("Clear table", key="clear_alert_table"):
+                    hidden_event_ids.update(event_frame["event_id"].astype(str))
+                    st.session_state.selected_event_media = None
+                    st.rerun()
+
+                header = st.columns([1.4, 1.4, 0.7, 0.7, 2.4, 2.4, 0.9, 0.9])
+                for column, label in zip(
+                    header,
+                    (
+                        "Started",
+                        "Ended",
+                        "Peak",
+                        "Threshold",
+                        "Snapshot path",
+                        "Clip path",
+                        "Snapshot",
+                        "Clip",
+                    ),
+                ):
+                    column.markdown(f"**{label}**")
+
+                for _, event in visible_events.iterrows():
+                    event_id = str(event["event_id"])
+                    snapshot_path = (
+                        None
+                        if pd.isna(event["snapshot_path"])
+                        else Path(str(event["snapshot_path"]))
+                    )
+                    clip_path = (
+                        None
+                        if pd.isna(event["clip_path"])
+                        else Path(str(event["clip_path"]))
+                    )
+                    columns = st.columns(
+                        [1.4, 1.4, 0.7, 0.7, 2.4, 2.4, 0.9, 0.9]
+                    )
+                    columns[0].write(str(event["started_at"]))
+                    columns[1].write(
+                        "In progress"
+                        if pd.isna(event["ended_at"])
+                        else str(event["ended_at"])
+                    )
+                    columns[2].write(f"{event['peak_score']:.3f}")
+                    columns[3].write(f"{event['threshold']:.2f}")
+                    columns[4].caption(str(snapshot_path or ""))
+                    columns[5].caption(str(clip_path or ""))
+                    if columns[6].button(
+                        "Snapshot",
+                        key=f"view_snapshot_{event_id}",
+                        disabled=snapshot_path is None or not snapshot_path.is_file(),
+                        help="View this alert's snapshot",
+                    ):
+                        st.session_state.selected_event_media = {
+                            "event_id": event_id,
+                            "kind": "snapshot",
+                            "path": str(snapshot_path),
+                        }
+                    if columns[7].button(
+                        "Clip",
+                        key=f"view_clip_{event_id}",
+                        disabled=clip_path is None or not clip_path.is_file(),
+                        help="View this alert's clip",
+                    ):
+                        st.session_state.selected_event_media = {
+                            "event_id": event_id,
+                            "kind": "clip",
+                            "path": str(clip_path),
+                        }
+
+                selected_media = st.session_state.selected_event_media
+                if selected_media is not None:
+                    selected_path = Path(selected_media["path"])
+                    if not selected_path.is_file():
+                        st.error(f"Selected event media is unavailable: {selected_path}")
+                        st.session_state.selected_event_media = None
+                    elif selected_media["kind"] == "snapshot":
+                        st.subheader("Selected Alert Snapshot")
+                        st.image(selected_path, width="stretch")
+                    else:
+                        st.subheader("Selected Alert Clip")
+                        try:
+                            playback_path = browser_compatible_clip_path(selected_path)
+                        except OSError as exc:
+                            st.error(f"Could not prepare event clip for playback: {exc}")
+                        else:
+                            st.video(str(playback_path))
 
 
 display_monitoring()

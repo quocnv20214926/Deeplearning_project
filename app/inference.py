@@ -27,6 +27,7 @@ from src.utils.model_io import load_model
 ROOT = Path(__file__).resolve().parents[1]
 CSV_FIELDS = (
     "timestamp_seconds",
+    "inference_timestamp_seconds",
     "frame_index",
     "score",
     "raw_score",
@@ -70,26 +71,26 @@ class SlidingWindowInference:
         self.frame_indices = deque(maxlen=self.clip_len)
         self.timestamps = deque(maxlen=self.clip_len)
         self.sampled_count = 0
-        self.next_inference_at = self.clip_len
+        self.center = (self.clip_len - 1) // 2
+        self.next_inference_at = self.clip_len - self.center
         self.recent_scores = deque(maxlen=smooth_window)
+        self._last_inferred_frame_index = None
 
     @torch.inference_mode()
-    def process_frame(self, bgr_frame, frame_index, timestamp_seconds):
-        """Return a score row when a full window is ready, otherwise None."""
-        if frame_index % self.frame_step:
-            return None
+    def _infer_window(
+        self,
+        frames=None,
+        frame_indices=None,
+        timestamps=None,
+        advance_schedule=True,
+    ):
+        if advance_schedule:
+            self.next_inference_at += self.stride
+        frames = self.frames if frames is None else frames
+        frame_indices = self.frame_indices if frame_indices is None else frame_indices
+        timestamps = self.timestamps if timestamps is None else timestamps
 
-        rgb_frame = np.ascontiguousarray(bgr_frame[..., ::-1])
-        self.frames.append(rgb_frame)
-        self.frame_indices.append(int(frame_index))
-        self.timestamps.append(float(timestamp_seconds))
-        self.sampled_count += 1
-
-        if self.sampled_count < self.next_inference_at:
-            return None
-        self.next_inference_at += self.stride
-
-        clip = self.transform(np.stack(self.frames, axis=0)).unsqueeze(0).to(self.device)
+        clip = self.transform(np.stack(frames, axis=0)).unsqueeze(0).to(self.device)
         with torch.autocast(
             device_type=self.device.type,
             dtype=torch.float16,
@@ -111,15 +112,78 @@ class SlidingWindowInference:
             confidence = ""
 
         self.recent_scores.append(raw_score)
-        center = (self.clip_len - 1) // 2
+        self._last_inferred_frame_index = frame_indices[self.center]
         return {
-            "timestamp_seconds": self.timestamps[center],
-            "frame_index": self.frame_indices[center],
+            "timestamp_seconds": timestamps[self.center],
+            "inference_timestamp_seconds": timestamps[-1],
+            "frame_index": frame_indices[self.center],
             "score": sum(self.recent_scores) / len(self.recent_scores),
             "raw_score": raw_score,
             "predicted_class": predicted_class,
             "class_confidence": confidence,
         }
+
+    @torch.inference_mode()
+    def process_frame(self, bgr_frame, frame_index, timestamp_seconds):
+        """Return a center-aligned score row when enough sampled frames are ready."""
+        if frame_index % self.frame_step:
+            return None
+
+        rgb_frame = np.ascontiguousarray(bgr_frame[..., ::-1])
+        frame_index = int(frame_index)
+        timestamp_seconds = float(timestamp_seconds)
+        if self.sampled_count == 0:
+            for _ in range(self.center):
+                self.frames.append(rgb_frame)
+                self.frame_indices.append(frame_index)
+                self.timestamps.append(timestamp_seconds)
+        self.frames.append(rgb_frame)
+        self.frame_indices.append(frame_index)
+        self.timestamps.append(timestamp_seconds)
+        self.sampled_count += 1
+
+        if self.sampled_count < self.next_inference_at:
+            return None
+        return self._infer_window()
+
+    def flush(self):
+        """Pad edge windows and return scores through the final sampled frame."""
+        rows = []
+        if not self.sampled_count:
+            return rows
+
+        final_frames = list(self.frames)[-(self.center + 1):]
+        final_indices = list(self.frame_indices)[-(self.center + 1):]
+        final_timestamps = list(self.timestamps)[-(self.center + 1):]
+        last_frame = self.frames[-1]
+        last_index = self.frame_indices[-1]
+        last_timestamp = self.timestamps[-1]
+
+        while (
+            self.next_inference_at - self.clip_len + self.center
+            < self.sampled_count
+        ):
+            padding = self.next_inference_at - self.sampled_count
+            for _ in range(max(0, padding)):
+                self.frames.append(last_frame)
+                self.frame_indices.append(last_index)
+                self.timestamps.append(last_timestamp)
+            rows.append(self._infer_window())
+
+        if self._last_inferred_frame_index != last_index:
+            right_padding = self.clip_len - len(final_frames)
+            final_frames.extend([last_frame] * right_padding)
+            final_indices.extend([last_index] * right_padding)
+            final_timestamps.extend([last_timestamp] * right_padding)
+            rows.append(
+                self._infer_window(
+                    final_frames,
+                    final_indices,
+                    final_timestamps,
+                    advance_schedule=False,
+                )
+            )
+        return rows
 
 
 def iter_video_scores(video_path, inference):
@@ -146,6 +210,7 @@ def iter_video_scores(video_path, inference):
             frame_index += 1
     finally:
         capture.release()
+    yield from inference.flush()
 
 
 def export_video_scores(video_path, inference, output_path):
