@@ -27,8 +27,8 @@ from src.data.constants import NORMAL
 from src.data.mil_dataset import MILFeatureDataset, to_segments
 from src.data.ucf_crime import ROOT, clip_starts, read_split
 from src.extract_features import feature_dir
-from src.losses.mil_loss import mil_ranking_loss
-from src.models.heads import MILHead
+from src.losses.mil_loss import mil_ranking_loss, rtfm_mil_loss
+from src.models.heads import build_mil_head
 from src.utils.config import load_config
 from src.utils.model_io import save_mil_checkpoint
 from src.utils.seed import set_seed
@@ -112,7 +112,14 @@ def train_mil(cfg, fdir, device="cpu", tag=None, out_dir=None, results_dir=None,
         ds = MILFeatureDataset(str(fdir / "train"), vids, [int(name == "anomaly")] * len(vids), k)
         loaders[name] = forever(DataLoader(ds, batch_size=half, shuffle=True, drop_last=len(ds) >= half,
                                            num_workers=m.get("num_workers", 2)))
-    head = MILHead(meta["feat_dim"], p=m.get("dropout", 0.6)).to(device)
+    head_type = m.get("head", "mlp")
+    hidden_dim = int(m.get("hidden_dim", 512))
+    dropout = float(m.get("dropout", 0.6))
+    head = build_mil_head(meta["feat_dim"], head_type=head_type, p=dropout, hidden_dim=hidden_dim).to(device)
+    head_kwargs = {"hidden_dim": hidden_dim} if head_type == "rtfm" else {}
+    topk = int(m.get("topk", max(1, k // 10)))
+    margin = float(m.get("margin", 10.0))
+    lambda_fm = float(m.get("lambda_fm", 1e-3))
     lr, wd = float(m.get("lr", 1e-3)), float(m.get("weight_decay", 1e-3))
     opt = (torch.optim.Adagrad(head.parameters(), lr=lr, weight_decay=wd) if m.get("optimizer", "adagrad") == "adagrad"
            else torch.optim.AdamW(head.parameters(), lr=lr, weight_decay=wd))
@@ -123,27 +130,46 @@ def train_mil(cfg, fdir, device="cpu", tag=None, out_dir=None, results_dir=None,
     ckpt_path = Path(out_dir or ROOT / "weights") / f"{tag}_mil.pt"
     log_path = Path(results_dir or ROOT / "results") / "logs" / f"{tag}_mil.csv"
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    rows, best, run_loss, t0 = [], -1.0, 0.0, time.time()
-    print(f"MIL {tag}: feature {meta['feat_dim']}-d từ ckpt={meta['ckpt']} | {iterations} bước | batch {half}+{half}")
+    rows, best, run_loss, steps_since_eval, t0 = [], -1.0, 0.0, 0, time.time()
+    print(f"MIL {tag} ({head_type}, S={k}): feature {meta['feat_dim']}-d từ ckpt={meta['ckpt']} | "
+          f"{iterations} bước | batch {half}+{half}")
     for it in range(1, iterations + 1):
         xa, _ = next(loaders["anomaly"])
         xn, _ = next(loaders["normal"])
         b = min(len(xa), len(xn))
-        s = head(torch.cat([xa[:b], xn[:b]]).to(device))
-        loss = mil_ranking_loss(s[:b], s[b:], m.get("lambda_smooth", 8e-5), m.get("lambda_sparse", 8e-5))
+        x_cat = torch.cat([xa[:b], xn[:b]]).to(device)
+        if head_type == "rtfm":
+            s, f_ref = head.forward_with_features(x_cat)
+            loss = rtfm_mil_loss(
+                s[:b], s[b:], f_ref[:b], f_ref[b:],
+                topk=topk, margin=margin, lambda_fm=lambda_fm,
+                lambda_smooth=float(m.get("lambda_smooth", 8e-5)),
+                lambda_sparse=float(m.get("lambda_sparse", 8e-5)),
+            )
+        else:
+            s = head(x_cat)
+            loss = mil_ranking_loss(
+                s[:b], s[b:],
+                float(m.get("lambda_smooth", 8e-5)),
+                float(m.get("lambda_sparse", 8e-5)),
+            )
         opt.zero_grad()
         loss.backward()
         opt.step()
         run_loss += loss.item()
+        steps_since_eval += 1
         if it % eval_every == 0 or it == iterations:
             auc = video_level_auc(head, fdir / "val", val, k, device) if has_val else float("nan")
-            row = {"iter": it, "loss": run_loss / eval_every, "val_video_auc": auc}
+            row = {"iter": it, "loss": run_loss / max(steps_since_eval, 1), "val_video_auc": auc}
             rows.append(row)
-            run_loss = 0.0
+            run_loss, steps_since_eval = 0.0, 0
             better = (not np.isnan(auc) and auc > best) or (not has_val)
             if better:
                 best = auc if has_val else best
-                save_mil_checkpoint(ckpt_path, head, cfg, meta["feat_dim"], meta["ckpt"], iteration=it, metrics=row)
+                save_mil_checkpoint(
+                    ckpt_path, head, cfg, meta["feat_dim"], meta["ckpt"],
+                    head_type=head_type, head_kwargs=head_kwargs, iteration=it, metrics=row,
+                )
             print(f"  iter {it} | loss {row['loss']:.4f} | val video AUC {auc:.4f}{' *' if better else ''} | "
                   f"{time.time() - t0:.0f}s", flush=True)
     with log_path.open("w", encoding="utf-8") as f:

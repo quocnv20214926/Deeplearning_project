@@ -1,0 +1,44 @@
+{
+  "video": "Abuse002_x264",
+  "model": "swin3d_t",
+  "mode": "mil",
+  "ckpt": "weights/swin3d_t_mil.pt",
+  "n_sampled_frames": 87,
+  "n_clips": 9,
+  "peak_clip": {
+    "time_range_sec": [
+      0.0,
+      5.0
+    ],
+    "score": 0.9399,
+    "pred_class": "Anomaly",
+    "pred_prob": 0.9399,
+    "temporal_importance": [
+      0.0554,
+      0.0569,
+      0.0599,
+      0.062,
+      0.0631,
+      0.065,
+      0.0677,
+      0.0683,
+      0.0668,
+      0.0649,
+      0.0625,
+      0.0611,
+      0.0606,
+      0.061,
+      0.0622,
+      0.0628
+    ]
+  },
+  "low_clip": {
+    "time_range_sec": [
+      13.33,
+      18.33
+    ],
+    "score": 0.1746,
+    "pred_class": "NormalVideos"
+  },
+  "figure": "results/figures/explain/Abuse002_x264_swin3d_t_mil_explain.png"
+}

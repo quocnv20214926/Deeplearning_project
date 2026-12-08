@@ -53,6 +53,11 @@ python -m src.train --config configs/m1_r2plus1d.yaml --resume weights/r2plus1d_
 python -m src.extract_features --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_cls.pt
 # 3. train MIL head -> weights/<model>_mil.pt, tự chấm test từ feature -> results/tables/<model>_mil.json
 python -m src.train_mil --config configs/m1_r2plus1d.yaml
+# 3b. ablation MIL (MLP vs RTFM temporal conv + top-k, 32 vs 64 segment) & chọn ngưỡng FPR cho TV4
+python scripts/tune_mil.py --config configs/m3_swin3d.yaml --preset full
+python -m src.select_threshold --config configs/m3_swin3d.yaml --ckpt weights/swin3d_t_mil.pt --features data/features/swin3d_t
+# 3c. giải thích mô hình (3D Grad-CAM / Swin3D Token Grad-CAM)
+python -m src.explain --config configs/m3_swin3d.yaml --ckpt weights/swin3d_t_mil.pt --mode mil --video Abuse002_x264.mp4
 # 4. đánh giá end-to-end (TV2) — đọc được cả 2 loại checkpoint
 python -m src.evaluate --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_cls.pt --mode cls
 python -m src.evaluate --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_mil.pt --mode mil

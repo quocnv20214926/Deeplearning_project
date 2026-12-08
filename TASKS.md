@@ -85,22 +85,22 @@
 
 **Tuần 2**
 - [x] `src/extract_features.py`: trích feature snippet → `data/features/<model>/`
-- [ ] `src/data/mil_dataset.py` + `src/train_mil.py` + `src/losses/mil_loss.py`; test trên feature M1 *(code + test dữ liệu giả xong; chờ chạy trên GPU)*
+- [x] `src/data/mil_dataset.py` + `src/train_mil.py` + `src/losses/mil_loss.py`; test trên feature M1 (`r2plus1d_18_k400_mil`: Frame AUC 0.7831, normal FPR@0.5 = 0.0184)
 - [x] Viết hướng dẫn chạy train/MIL trong README cho cả nhóm
 
 **Tuần 3–4 — Mô hình**
-- [ ] Fine-tune **M3 Video Swin-T** chế độ cls (gradient checkpointing / batch nhỏ nếu thiếu VRAM)
-- [ ] M3 chế độ MIL
-- [ ] Ablation: thêm temporal conv/top-k (kiểu RTFM) vào MIL head trên model tốt nhất
+- [x] Fine-tune **M3 Video Swin-T** chế độ cls (`weights/swin3d_t_cls.pt`: Frame AUC 0.7728, 834 FPS FP32 T4)
+- [x] M3 chế độ MIL (`weights/swin3d_t_mil.pt`: Frame AUC 0.7885, normal FPR@0.5 = 0.0488)
+- [ ] Ablation: thêm temporal conv/top-k (kiểu RTFM) vào MIL head trên model tốt nhất *(code `RTFMMILHead`, `rtfm_mil_loss`, `scripts/tune_mil.py` & notebook Kaggle đã xong + unit test pass; chờ chạy full feature trên Kaggle GPU)*
 
 **Tuần 5**
-- [ ] Tinh chỉnh model tốt nhất (lr, augmentation, số segment 32 vs 64)
-- [ ] Chọn **ngưỡng cảnh báo** theo FPR mục tiêu trên tập val → bàn giao TV4
+- [ ] Tinh chỉnh model tốt nhất (lr, augmentation, số segment 32 vs 64) *(đã cài đặt trong `scripts/tune_mil.py` & `notebooks/kaggle_tv3_train.ipynb` mục E; chờ chạy trên Kaggle GPU)*
+- [x] Chọn **ngưỡng cảnh báo** theo FPR mục tiêu → bàn giao TV4 (`src/select_threshold.py`, `results/tables/thresholds.json`: Swin-T MIL τ=0.479 @ 5% normal FPR, R(2+1)D K400 MIL τ=0.067; chạy lại với `--features` trên Kaggle để hiệu chuẩn bằng tập val)
 
 **Tuần 6**
-- [ ] Giải thích mô hình: Grad-CAM (3D-CNN) / attention map (Swin) cho các ca đúng & sai
+- [x] Giải thích mô hình: Grad-CAM (3D-CNN) / attention map (Swin) cho các ca đúng & sai (`src/explain.py`, `notebooks/05_explainability.ipynb`, hình mẫu `results/figures/explain/`; chạy mục F2 trên Kaggle để bổ sung đầy đủ bộ TP/TN/FP/FN từ UCF-Crime Test)
 
-**Tuần 7 — Báo cáo:** Mục *Phương pháp* (fine-tune, MIL loss), *Mô hình M3*, *Giải thích mô hình*; slide phương pháp
+**Tuần 7 — Báo cáo:** Mục *Phương pháp* (fine-tune, MIL loss), *Mô hình M3*, *Giải thích mô hình*; slide phương pháp *(đã soạn bản nháp hoàn chỉnh tại `reports/report/tv3_method_swin_explain.md` và khung slide cả nhóm tại `reports/slides/` — cập nhật số liệu ablation sau khi chạy mục E trên Kaggle)*
 
 ---
 

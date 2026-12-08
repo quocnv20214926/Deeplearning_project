@@ -20,10 +20,46 @@ import torch.nn as nn
 
 from src.data.constants import CLASSES
 from src.models import build_model
-from src.models.heads import ClsHead, MILHead
+from src.models.heads import ClsHead, MILHead, build_mil_head
 from src.utils.config import load_config
 
+ROOT = Path(__file__).resolve().parents[2]
 CKPT_FORMAT = 1
+
+
+def portable_ckpt_path(path):
+    """Lưu đường dẫn tương đối POSIX nếu nằm trong repo để tránh vỡ khi chuyển máy (Kaggle -> Windows)."""
+    if path is None:
+        return None
+    p = Path(path)
+    try:
+        return p.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def resolve_backbone_ckpt(backbone_ckpt, mil_ckpt=None):
+    """Tìm file backbone_ckpt cho MIL checkpoint kể cả khi đường dẫn gốc là từ máy khác (vd Kaggle)."""
+    if backbone_ckpt is None:
+        return None
+    raw = str(backbone_ckpt)
+    candidates = [Path(raw), ROOT / raw]
+    basename = Path(raw.replace("\\", "/")).name
+    if basename:
+        if mil_ckpt is not None:
+            candidates.append(Path(mil_ckpt).resolve().parent / basename)
+        candidates.append(ROOT / "weights" / basename)
+    seen = []
+    for c in candidates:
+        s = str(c)
+        if s in seen:
+            continue
+        seen.append(s)
+        if c.is_file():
+            return str(c)
+    raise FileNotFoundError(
+        f"Không tìm thấy backbone_ckpt={backbone_ckpt!r} (đã thử: {', '.join(seen)})"
+    )
 
 
 def load_cfg(path, overrides=None):
@@ -72,7 +108,13 @@ def build_video_model(cfg, mode="cls", pretrained=None):
     if mode == "cls":
         head = ClsHead(feat_dim, cfg["data"]["num_classes"], p=m.get("dropout", 0.5))
     else:
-        head = MILHead(feat_dim)
+        mil = cfg.get("mil", {})
+        head = build_mil_head(
+            feat_dim,
+            head_type=mil.get("head", "mlp"),
+            p=mil.get("dropout", 0.6),
+            hidden_dim=mil.get("hidden_dim", 512),
+        )
     return VideoModel(backbone, head, mode), feat_dim
 
 
@@ -93,12 +135,22 @@ def save_checkpoint(path, model, cfg, mode="cls", **extra):
     return path
 
 
-def save_mil_checkpoint(path, head, cfg, feat_dim, backbone_ckpt=None, **extra):
+def save_mil_checkpoint(path, head, cfg, feat_dim, backbone_ckpt=None, head_type="mlp",
+                        head_kwargs=None, **extra):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"format": CKPT_FORMAT, "model": cfg["model"]["name"], "mode": "mil", "feat_dim": feat_dim,
-                "head_state_dict": head.state_dict(), "backbone_ckpt": str(backbone_ckpt) if backbone_ckpt else None,
-                "cfg": cfg, **extra}, path)
+    torch.save({
+        "format": CKPT_FORMAT,
+        "model": cfg["model"]["name"],
+        "mode": "mil",
+        "feat_dim": feat_dim,
+        "head_type": head_type,
+        "head_kwargs": dict(head_kwargs or {}),
+        "head_state_dict": head.state_dict(),
+        "backbone_ckpt": portable_ckpt_path(backbone_ckpt),
+        "cfg": cfg,
+        **extra,
+    }, path)
     return path
 
 
@@ -116,7 +168,7 @@ def load_backbone(cfg, ckpt=None, device="cpu"):
     return backbone.to(device).eval(), feat_dim
 
 
-def load_model(cfg, mode, ckpt, device="cpu"):
+def load_model(cfg, mode, ckpt, device="cpu", backbone_ckpt=None):
     """Model end-to-end ở chế độ eval cho evaluate.py / benchmark.py / app."""
     if ckpt is None:
         raise ValueError("Cần --ckpt")
@@ -129,8 +181,15 @@ def load_model(cfg, mode, ckpt, device="cpu"):
         model, _ = build_video_model(cfg, "cls", pretrained=False)
         model.load_state_dict(state["state_dict"])
     else:
-        backbone, feat_dim = load_backbone(cfg, state.get("backbone_ckpt"), "cpu")
-        head = MILHead(state["feat_dim"])
+        bb_path = (
+            backbone_ckpt
+            if backbone_ckpt is not None
+            else resolve_backbone_ckpt(state.get("backbone_ckpt"), mil_ckpt=ckpt)
+        )
+        backbone, _ = load_backbone(cfg, bb_path, "cpu")
+        head_type = state.get("head_type", "mlp")
+        head_kwargs = dict(state.get("head_kwargs") or {})
+        head = build_mil_head(state["feat_dim"], head_type=head_type, **head_kwargs)
         head.load_state_dict(state["head_state_dict"])
         model = VideoModel(backbone, head, "mil")
     return model.to(device).eval()

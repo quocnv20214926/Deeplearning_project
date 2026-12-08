@@ -31,8 +31,10 @@ Kaggle clone repo công khai qua HTTPS, nên chỉ cần push branch là noteboo
 | 2 | chạy thử 1 epoch trên 2 video/lớp (R(2+1)D và Swin) | 2–5 phút |
 | A | trích feature R(2+1)D K400 + train MIL (**task tuần 2**) | 20–30 phút |
 | B | đo tốc độ Swin, rồi fine-tune M3 Swin-T (**task tuần 3**) | vài giờ |
-| C | evaluate test, feature Swin + MIL, benchmark | 30–45 phút |
-| D | nén kết quả | 1 phút |
+| C | evaluate test, feature Swin + MIL, benchmark FP32/FP16 | 30–45 phút |
+| E | ablation MLP vs RTFM & 32/64 seg (`tune_mil.py`), frozen vs partial | 30–90 phút |
+| F | chọn ngưỡng chuẩn trên `val` (`select_threshold`), Grad-CAM TP/TN/FP/FN | 10–15 phút |
+| D | vẽ biểu đồ (`plot_tv3_results.py`) & nén kết quả | 1 phút |
 
 Các ô 0 → A chạy tương tác được. Ô **B (chạy thật)** nên chạy nền: **Save Version → Save & Run All (Commit)**.
 Phiên commit chạy tối đa **12 giờ** kể cả khi tắt trình duyệt. Mọi thứ trong `/kaggle/working/` thành **Output**
