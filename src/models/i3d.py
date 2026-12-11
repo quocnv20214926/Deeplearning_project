@@ -10,6 +10,19 @@ CHƯA CHẠY THỬ (sandbox không có torch/pytorchvideo): chạy `pytest tests
 import torch.nn as nn
 
 
+def load_pytorchvideo(name, pretrained=True, **kwargs):
+    """Tải model PyTorchVideo theo tên (vd. "i3d_r50", "x3d_s"). Dùng chung với x3d.py (TV4).
+    Ưu tiên pytorchvideo.models.hub, không có thì torch.hub (cần Internet)."""
+    try:
+        from pytorchvideo.models import hub
+    except ImportError:
+        hub = None
+    if hub is not None and hasattr(hub, name):
+        return getattr(hub, name)(pretrained=pretrained, **kwargs)
+    import torch
+    return torch.hub.load("facebookresearch/pytorchvideo", name, pretrained=pretrained, **kwargs)
+
+
 class I3DBackbone(nn.Module):
     """stem + 4 stage (res2..res5) của I3D-R50.
 
@@ -21,11 +34,7 @@ class I3DBackbone(nn.Module):
 
     def __init__(self, pretrained=True):
         super().__init__()
-        try:
-            from pytorchvideo.models.hub import i3d_r50
-        except ImportError as e:
-            raise ImportError("Cần cài pytorchvideo: pip install pytorchvideo") from e
-        net = i3d_r50(pretrained=pretrained)
+        net = load_pytorchvideo("i3d_r50", pretrained)
         blocks = list(net.blocks)
         if len(blocks) != 6:  # stem, 4 stage, head
             raise RuntimeError(f"i3d_r50 có {len(blocks)} block, kỳ vọng 6 (stem + 4 stage + head); "
