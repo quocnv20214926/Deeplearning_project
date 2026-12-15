@@ -149,3 +149,12 @@ def test_mil_commands_use_per_variant_feature_dir_and_tag():
     assert "--overwrite" in ext2 and ext2[-len(sets):] == sets
     ext3, _ = mod.build_mil_commands("py", "c.yaml", [], "t", "m", retrain=True)
     assert ext3[-1] == "--overwrite"
+
+
+def test_bench_json_name_keeps_gpu_name_and_marks_cpu():
+    from src.benchmark import bench_json_name as n
+    assert n("m", "cls", "fp32", "cuda") == "m_cls_fp32_bench.json"                    # tên cũ, không đổi
+    assert n("m", "cls", "fp32", "cuda:1") == "m_cls_fp32_bench.json"
+    assert n("m", "mil", "onnx", "CUDAExecutionProvider") == "m_mil_onnx_bench.json"
+    assert n("m", "cls", "fp32", "cpu") == "m_cls_fp32_cpu_bench.json"                 # không ghi đè bản GPU
+    assert n("m", "cls", "onnx", "CPUExecutionProvider") == "m_cls_onnx_cpu_bench.json"
