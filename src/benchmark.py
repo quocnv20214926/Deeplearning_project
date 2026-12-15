@@ -32,6 +32,13 @@ def summarize_latencies(times_ms, clip_len=16):
     }
 
 
+def bench_json_name(tag, mode, precision, device):
+    """GPU: <tag>_<mode>_<precision>_bench.json (tên cũ, giữ tương thích);
+    CPU thêm hậu tố _cpu để không ghi đè kết quả GPU."""
+    gpu = "cuda" in str(device).lower()
+    return f"{tag}_{mode}_{precision}{'' if gpu else '_cpu'}_bench.json"
+
+
 def ram_mb():
     import psutil
     return psutil.Process(os.getpid()).memory_info().rss / 2**20
@@ -137,7 +144,7 @@ def main():
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{tag}_{args.mode}_{args.precision}_bench.json"
+    path = out / bench_json_name(tag, args.mode, args.precision, rec["device"])
     path.write_text(json.dumps(rec, indent=2), encoding="utf-8")
     print(f"{tag}/{args.mode}/{args.precision}: {rec['latency_ms_mean']:.1f} ms "
           f"(p95 {rec['latency_ms_p95']:.1f}), {rec['fps']:.0f} FPS -> {path}")
