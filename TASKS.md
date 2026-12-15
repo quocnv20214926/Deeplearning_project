@@ -119,9 +119,9 @@
 - [x] `app/streamlit_app.py` v1: upload video, biểu đồ score, cảnh báo cơ bản
 
 **Tuần 5 — Triển khai**
-- [ ] `src/export_onnx.py`: FP32/FP16 ONNX + INT8 quantization cho M1/M4; kiểm tra sai lệch output (< 1e-3)
-- [ ] `app/alerts.py`: làm mượt, hysteresis, lưu ảnh/clip sự kiện, SQLite log, Telegram (tuỳ chọn)
-- [ ] App v2: webcam/RTSP, chọn model GPU/CPU, chỉnh ngưỡng
+- [x] `src/export_onnx.py`: FP32/FP16 ONNX + INT8 quantization cho M1/M4; kiểm tra sai lệch output (< 1e-3)
+- [x] `app/alerts.py`: làm mượt, hysteresis, lưu ảnh/clip sự kiện, SQLite log, Telegram (tuỳ chọn)
+- [x] App v2: webcam/RTSP, chọn model GPU/CPU, chỉnh ngưỡng
 
 **Tuần 6**
 - [ ] Đo **độ trễ cảnh báo** và **số báo động giả/giờ** trên video Normal dài
