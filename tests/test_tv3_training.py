@@ -197,3 +197,121 @@ def test_evaluate_cli_loads_tv3_checkpoints(pipeline, mode):
     assert r.returncode == 0, r.stderr[-2000:]
     res = json.loads((tmp / "eval" / "tables" / f"b0_mobilenet_gru_{mode}.json").read_text(encoding="utf-8"))
     assert res["n_videos"] == 6
+
+
+# --------------------------------------------------------------------------- #
+# Portability checkpoint (Kaggle -> local), RTFM MIL, Tune, Threshold, Grad-CAM
+# --------------------------------------------------------------------------- #
+def test_mil_checkpoint_kaggle_path_portability(tmp_path):
+    from src.utils.model_io import build_video_model, load_model, save_checkpoint, save_mil_checkpoint
+    from src.models.heads import MILHead
+
+    cfg = load_config(ROOT / "configs/b0_mobilenet_gru.yaml", ["data.input_size=32"])
+    cls_model, feat_dim = build_video_model(cfg, "cls", pretrained=False)
+    cls_path = save_checkpoint(tmp_path / "mobilenet_gru_cls.pt", cls_model, cfg, "cls")
+    mil_head = MILHead(feat_dim)
+    # Giả lập backbone_ckpt lưu đường dẫn tuyệt đối kiểu Kaggle trên Linux
+    mil_path = save_mil_checkpoint(
+        tmp_path / "mobilenet_gru_mil.pt",
+        mil_head,
+        cfg,
+        feat_dim,
+        backbone_ckpt="/kaggle/working/Deeplearning_project/weights/mobilenet_gru_cls.pt",
+    )
+    loaded = load_model(cfg, "mil", mil_path, "cpu")
+    assert cls_path.exists()
+    out = loaded(torch.randn(1, 3, 16, 32, 32))
+    assert out.shape == (1,) and torch.isfinite(out).all()
+
+
+def test_rtfm_head_loss_and_sweep(pipeline):
+    from scripts.tune_mil import PRESETS, run_sweep
+    from src.losses.mil_loss import rtfm_mil_loss
+    from src.models.heads import RTFMMILHead
+    from src.utils.model_io import load_model
+
+    head = RTFMMILHead(256, hidden_dim=128, p=0.2)
+    x_seq = torch.randn(4, 32, 256)
+    s, f = head.forward_with_features(x_seq)
+    assert s.shape == (4, 32) and f.shape == (4, 32, 256)
+    assert ((s >= 0) & (s <= 1)).all()
+    # Tương thích online inference S=1
+    assert head(torch.randn(2, 1, 256)).shape == (2, 1)
+    loss = rtfm_mil_loss(s[:2], s[2:], f[:2], f[2:], topk=3)
+    loss.backward()
+    assert torch.isfinite(loss)
+
+    tmp, overrides = pipeline
+    fdir = tmp / "features" / "mobilenet_gru"
+    if not (fdir / "meta.json").exists():
+        pytest.skip("cần chạy test_pipeline_end_to_end trước")
+    cfg = load_config(ROOT / "configs/b0_mobilenet_gru.yaml", overrides)
+    rows, csv_path, json_path = run_sweep(
+        cfg, fdir, PRESETS["quick"], "cpu", "mobilenet_gru",
+        tmp / "sweep_w", tmp / "sweep_res", iterations=15,
+    )
+    assert len(rows) == 2 and csv_path.exists() and json_path.exists()
+    rtfm_row = next(r for r in rows if r["head"] == "rtfm")
+    loaded = load_model(cfg, "mil", rtfm_row["ckpt"], "cpu")
+    out = loaded(torch.randn(2, 3, 16, 32, 32))
+    assert out.shape == (2,) and torch.isfinite(out).all()
+
+
+def test_select_threshold_calibration():
+    from src.select_threshold import (
+        calibrate_thresholds,
+        count_hysteresis_alerts,
+        moving_average,
+        threshold_for_normal_fpr,
+    )
+
+    rng = np.random.default_rng(7)
+    scores, vclass, labels = {}, {}, {}
+    for i in range(6):
+        v = f"Normal_{i:02d}"
+        scores[v] = rng.uniform(0.0, 0.35, 120)
+        vclass[v] = "NormalVideos"
+        labels[v] = np.zeros(120, dtype=int)
+    for i in range(4):
+        v = f"Anom_{i:02d}"
+        s = rng.uniform(0.0, 0.3, 120)
+        y = np.zeros(120, dtype=int)
+        s[40:80] = rng.uniform(0.75, 0.99, 40)
+        y[40:80] = 1
+        scores[v] = s
+        vclass[v] = "Fighting"
+        labels[v] = y
+
+    norm_all = np.concatenate([scores[v] for v in scores if vclass[v] == "NormalVideos"])
+    thr5 = threshold_for_normal_fpr(norm_all, 0.05)
+    assert (norm_all >= thr5).mean() <= 0.05 + 1e-9
+    assert len(moving_average(norm_all, 3)) == len(norm_all)
+    assert count_hysteresis_alerts(np.array([0.1, 0.8, 0.9, 0.85, 0.1, 0.1, 0.1]), 0.5, 2.0) == 1
+
+    rep = calibrate_thresholds(
+        scores, vclass, targets=(0.05, 0.10), smooth_windows=(1, 3),
+        test_scores=scores, test_vclass=vclass, test_labels=labels,
+    )
+    assert rep["normal_videos_used"] == 6
+    assert 0.0 <= rep["recommended_for_app"]["threshold"] <= 1.0
+    assert len(rep["table"]) == 4
+
+
+@pytest.mark.parametrize("cfg_file,mode", [
+    ("configs/m3_swin3d.yaml", "cls"),
+    ("configs/m3_swin3d.yaml", "mil"),
+    ("configs/m1_r2plus1d.yaml", "cls"),
+])
+def test_gradcam3d_swin_and_cnn(cfg_file, mode):
+    from src.explain import GradCAM3D
+    from src.utils.model_io import build_video_model
+
+    cfg = load_config(ROOT / cfg_file)
+    model, _ = build_video_model(cfg, mode, pretrained=False)
+    x = torch.randn(1, 3, 16, 64, 64)
+    with GradCAM3D(model, cfg["model"]["name"], mode=mode) as cam:
+        res = cam.generate(x)
+    assert res["cam"].shape == (16, 64, 64)
+    assert 0.0 <= float(res["cam"].min()) <= float(res["cam"].max()) <= 1.0
+    assert np.isclose(res["temporal_importance"].sum(), 1.0, atol=1e-4)
+    assert 0.0 <= res["score"] <= 1.0

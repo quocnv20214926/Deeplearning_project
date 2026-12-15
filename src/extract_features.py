@@ -22,7 +22,7 @@ from src.data.transforms import build_eval_transform
 from src.data.ucf_crime import ROOT, UCFCrimeClips, build_store, read_split
 from src.train import limit_per_class
 from src.utils.config import load_config
-from src.utils.model_io import load_backbone
+from src.utils.model_io import load_backbone, portable_ckpt_path
 
 
 def feature_dir(cfg, root=None):
@@ -88,10 +88,11 @@ def main():
     out = feature_dir(cfg, args.out_root)
     out.mkdir(parents=True, exist_ok=True)
     meta_path = out / "meta.json"
-    ckpt = str(Path(args.ckpt).resolve()) if args.ckpt else None
+    ckpt = portable_ckpt_path(args.ckpt)
     if meta_path.exists() and not args.overwrite:
         old = json.loads(meta_path.read_text(encoding="utf-8"))
-        if old.get("ckpt") != ckpt:
+        old_ckpt = portable_ckpt_path(old.get("ckpt"))
+        if old_ckpt != ckpt:
             raise SystemExit(f"{out} đang chứa feature từ ckpt={old.get('ckpt')}. Dùng --overwrite hoặc --out_root khác.")
     backbone, feat_dim = load_backbone(cfg, args.ckpt, device)
     meta = {"model": cfg["model"]["name"], "ckpt": ckpt, "feat_dim": feat_dim, "clip_len": cfg["data"]["clip_len"],
