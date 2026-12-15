@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.benchmark import bench_json_name  # noqa: E402
 from src.summary import build_summary, keep_feature_result, needs_eval  # noqa: E402
 
 
@@ -81,7 +82,8 @@ def main():
                 if run([sys.executable, "-m", "src.evaluate", *base, *extra]):
                     failures.append(f"evaluate {r['tag']}/{r['mode']}")
             for prec in args.precisions:
-                if (tables / f"{r['tag']}_{r['mode']}_{prec}_bench.json").exists() and not args.force:
+                dev_kind = "cuda" if has_gpu else "cpu"
+                if (tables / bench_json_name(r["tag"], r["mode"], prec, dev_kind)).exists() and not args.force:
                     continue
                 cmd = [sys.executable, "-m", "src.benchmark", *base, "--precision", prec, *extra]
                 if prec == "fp16" and not has_gpu:
