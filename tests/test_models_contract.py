@@ -1,5 +1,5 @@
-"""Kiểm tra tĩnh (không cần torch): mọi `from .<module> import <tên>` trong src/models/ phải trỏ tới
-tên có thật ở module đó. Bắt lỗi kiểu x3d.py import `load_pytorchvideo` từ i3d.py khi i3d.py bị thay."""
+"""Static check (no torch needed): every `from .<module> import <name>` in src/models/ must point to
+a name that exists in that module. Catches errors like x3d.py importing `load_pytorchvideo` from i3d.py after i3d.py is replaced."""
 import ast
 import tempfile
 from pathlib import Path
@@ -21,7 +21,7 @@ def _top_level_names(tree):
 
 
 def check_relative_imports(pkg_dir):
-    """Trả danh sách lỗi 'file: from .mod import name' không tìm thấy."""
+    """Return the list of 'file: from .mod import name' errors that cannot be resolved."""
     pkg_dir = Path(pkg_dir)
     problems = []
     for f in sorted(pkg_dir.glob("*.py")):
@@ -29,10 +29,10 @@ def check_relative_imports(pkg_dir):
             if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
                 target = pkg_dir / f"{node.module}.py"
                 if not target.exists():
-                    problems.append(f"{f.name}: thiếu module {node.module}.py")
+                    problems.append(f"{f.name}: missing module {node.module}.py")
                     continue
                 have = _top_level_names(ast.parse(target.read_text(encoding="utf-8")))
-                problems += [f"{f.name}: from .{node.module} import {a.name} (không có trong {target.name})"
+                problems += [f"{f.name}: from .{node.module} import {a.name} (not found in {target.name})"
                              for a in node.names if a.name != "*" and a.name not in have]
     return problems
 

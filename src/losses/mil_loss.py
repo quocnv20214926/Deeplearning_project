@@ -1,10 +1,10 @@
-"""[Owner: TV3] MIL ranking loss (Sultani et al., CVPR 2018) và RTFM top-k loss (Tian et al., ICCV 2021)."""
+"""[Owner: TV3] MIL ranking loss (Sultani et al., CVPR 2018) and RTFM top-k loss (Tian et al., ICCV 2021)."""
 import torch
 import torch.nn.functional as F
 
 
 def mil_ranking_loss(s_anom, s_norm, lambda_smooth=8e-5, lambda_sparse=8e-5):
-    """s_anom, s_norm: (B, S) điểm segment của video bất thường / bình thường."""
+    """s_anom, s_norm: (B, S) segment scores of anomalous / normal videos."""
     rank = torch.relu(1.0 - s_anom.max(1).values + s_norm.max(1).values).mean()
     smooth = ((s_anom[:, 1:] - s_anom[:, :-1]) ** 2).sum(1).mean()
     sparse = s_anom.sum(1).mean()
@@ -13,10 +13,10 @@ def mil_ranking_loss(s_anom, s_norm, lambda_smooth=8e-5, lambda_sparse=8e-5):
 
 def rtfm_mil_loss(s_anom, s_norm, f_anom=None, f_norm=None, topk=3, margin=10.0,
                   lambda_fm=1e-3, lambda_smooth=8e-5, lambda_sparse=8e-5):
-    """Top-k MIL ranking + BCE + feature magnitude separability (kiểu RTFM).
+    """Top-k MIL ranking + BCE + feature magnitude separability (RTFM-style).
 
-    s_anom, s_norm: (B, S) điểm segment trong [0, 1].
-    f_anom, f_norm: (B, S, D) feature sau temporal conv (tuỳ chọn; có thì chọn top-k theo ||f||_2).
+    s_anom, s_norm: (B, S) segment scores in [0, 1].
+    f_anom, f_norm: (B, S, D) features after the temporal conv (optional; if given, top-k is chosen by ||f||_2).
     """
     k = max(1, min(int(topk), s_anom.shape[1], s_norm.shape[1]))
     if f_anom is not None and f_norm is not None:

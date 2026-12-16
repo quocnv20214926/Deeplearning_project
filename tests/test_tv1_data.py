@@ -1,4 +1,4 @@
-"""[Owner: TV1] Test pipeline dữ liệu trên một bộ dữ liệu giả nhỏ (không cần dữ liệu thật)."""
+"""[Owner: TV1] Data pipeline tests on a small fake dataset (no real data needed)."""
 import numpy as np
 import pytest
 import torch
@@ -10,7 +10,7 @@ from src.data.source import VideoStore
 from src.data.transforms import ClipTransform
 from src.data.ucf_crime import UCFCrimeClips, clip_starts, data_paths, load_video, make_balanced_sampler
 
-# (split, class, video, số ảnh)
+# (split, class, video, number of images)
 VIDEOS = [
     ("Train", "NormalVideos", "Normal_Videos001_x264", 40), ("Train", "NormalVideos", "Normal_Videos002_x264", 30),
     ("Train", "Abuse", "Abuse001_x264", 25), ("Train", "Abuse", "Abuse002_x264", 9),
@@ -26,7 +26,7 @@ def cfg(tmp_path_factory):
     for split, label, video, n in VIDEOS:
         d = root / "raw" / split / label
         d.mkdir(parents=True, exist_ok=True)
-        for k in range(n):  # tên file theo số frame gốc (bội số của 10), giống bản Kaggle
+        for k in range(n):  # file names use the original frame number (multiple of 10), like the Kaggle version
             Image.fromarray(rng.integers(0, 255, (64, 64, 3), dtype=np.uint8)).save(d / f"{video}_{k * 10}.png")
     (root / "ann.txt").write_text(ANNOTATION)
     cfg = {"seed": 42, "data": {
@@ -43,7 +43,7 @@ def cfg(tmp_path_factory):
 def test_splits_by_video(cfg):
     p = data_paths(cfg)
     split = {s: [l.split()[0] for l in (p["split_dir"] / f"{s}.txt").read_text().split("\n") if l] for s in ("train", "val", "test")}
-    assert len(split["val"]) == 2  # 1 video mỗi lớp
+    assert len(split["val"]) == 2  # 1 video per class
     assert len(split["train"]) + len(split["val"]) == 4 and len(split["test"]) == 2
     assert not set(split["train"]) & set(split["val"])
 
@@ -57,8 +57,8 @@ def test_frame_labels(cfg):
 
 def test_clip_starts():
     assert clip_starts(40, 16, 8) == [0, 8, 16, 24]
-    assert clip_starts(30, 16, 16) == [0, 14]  # clip cuối căn theo cuối video
-    assert clip_starts(9, 16, 8) == [0]  # video ngắn: 1 clip (lặp frame cuối)
+    assert clip_starts(30, 16, 16) == [0, 14]  # the last clip is aligned to the video end
+    assert clip_starts(9, 16, 8) == [0]  # short video: 1 clip (repeats the last frame)
     assert len(clip_starts(1000, 16, 8, max_clips=64)) == 64
 
 
@@ -78,7 +78,7 @@ def test_dataset_item(cfg):
     assert clip.shape == (3, 16, 112, 112) and clip.dtype == torch.float32
     assert binary == int(class_id > 0)
     short = [i for i, (v, _, _) in enumerate(ds.items) if v == "Abuse002_x264"]
-    if short:  # video 9 ảnh -> clip 16 frame lặp frame cuối
+    if short:  # 9-image video -> 16-frame clip repeats the last frame
         assert ds[short[0]][0].shape == (3, 16, 112, 112)
 
 
@@ -92,14 +92,14 @@ def test_packed_equals_raw_png(cfg):
 
 
 def test_feature_extraction_clips(cfg):
-    """Trích đặc trưng MIL: mọi clip không chồng lấn, không giới hạn, không dịch ngẫu nhiên."""
+    """MIL feature extraction: every non-overlapping clip, unlimited, no random shift."""
     ds = UCFCrimeClips(cfg, "train", ClipTransform(112), stride=16, max_clips=0, jitter=False)
     assert ds.max_shift == 0
     n_frames = {v: n for _, _, v, n in VIDEOS}
     for video in {v for v, _, _ in ds.items}:
         starts = [s for v, s, _ in ds.items if v == video]
-        assert starts == clip_starts(n_frames[video], 16, 16)  # cùng một bước cho mọi lớp, không giới hạn
-    assert torch.equal(ds[0][0], ds[0][0])  # tất định
+        assert starts == clip_starts(n_frames[video], 16, 16)  # same step for every class, no limit
+    assert torch.equal(ds[0][0], ds[0][0])  # deterministic
 
 
 def test_load_video(cfg):
@@ -115,11 +115,11 @@ def test_balanced_sampler(cfg):
 
 
 def test_transform_app_frames():
-    """Frame video thật (to, BGR->RGB) đi qua cùng đường với ảnh 64x64 lúc train."""
+    """Real video frames (large, BGR->RGB) follow the same path as the 64x64 training images."""
     frames = np.random.default_rng(0).integers(0, 255, (16, 240, 320, 3), dtype=np.uint8)
     x = ClipTransform(112)(frames[..., ::-1])
     assert x.shape == (3, 16, 112, 112)
-    assert torch.equal(x, ClipTransform(112)(frames[..., ::-1]))  # eval: tất định
+    assert torch.equal(x, ClipTransform(112)(frames[..., ::-1]))  # eval: deterministic
 
 
 def test_annotation_parser(cfg):

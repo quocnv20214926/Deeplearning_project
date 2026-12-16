@@ -1,16 +1,16 @@
-"""[Owner: TV3] Chọn ngưỡng cảnh báo theo FPR mục tiêu trên tập val -> bàn giao TV4 (Tuần 5).
+"""[Owner: TV3] Choose the alert threshold for a target FPR on the val set -> handed over to TV4 (week 5).
 
-Hỗ trợ 2 chế độ:
-1) Chuẩn không rò rỉ (chọn ngưỡng trên 80 video Normal của tập val, kiểm chứng trên 290 video test):
+Two modes:
+1) Leak-free (threshold chosen on the 80 Normal videos of the val set, verified on the 290 test videos):
     python -m src.select_threshold --config configs/m3_swin3d.yaml \\
         --ckpt weights/swin3d_t_mil.pt --features data/features/swin3d_t
 
-2) Phân tích chẩn đoán từ file predictions .npz đã lưu (vd trên máy không có feature val):
+2) Diagnostic analysis from a saved predictions .npz (e.g. on a machine without val features):
     python -m src.select_threshold --predictions results/predictions/swin3d_t_mil.npz --tag swin3d_t_mil
 
-Xuất JSON chi tiết (raw + smoothed + hysteresis khớp app/alerts.py) vào:
+Writes a detailed JSON (raw + smoothed + hysteresis matching app/alerts.py) to:
     results/tables/<tag>_thresholds.json
-và cập nhật bảng tổng hợp bàn giao TV4:
+and updates the shared table handed over to TV4:
     results/tables/thresholds.json
 """
 import argparse
@@ -33,7 +33,7 @@ SOURCE_FPS = 30.0
 
 
 def moving_average(scores: np.ndarray, window: int = 1) -> np.ndarray:
-    """Làm mượt nhân quả (causal moving average) khớp SlidingWindowInference của TV4."""
+    """Causal moving average, matching TV4's SlidingWindowInference."""
     s = np.asarray(scores, dtype=np.float64)
     if window <= 1 or len(s) == 0:
         return s.copy()
@@ -54,7 +54,7 @@ def count_hysteresis_alerts(
     clear_count: int = 3,
     cooldown_seconds: float = 5.0,
 ) -> int:
-    """Mô phỏng chính xác HysteresisAlert của TV4 (app/alerts.py) trên chuỗi điểm snippet."""
+    """Exact simulation of TV4's HysteresisAlert (app/alerts.py) on a snippet score sequence."""
     low_thr = max(0.0, float(threshold) - float(low_margin))
     active = False
     cooldown_until = None
@@ -89,20 +89,20 @@ def count_hysteresis_alerts(
 
 
 def threshold_for_normal_fpr(normal_scores: np.ndarray, target_fpr: float) -> float:
-    """Ngưỡng thấp nhất trong [0, 1] sao cho tỉ lệ (normal_scores >= thr) <= target_fpr."""
+    """Lowest threshold in [0, 1] such that the share of (normal_scores >= thr) <= target_fpr."""
     s = np.sort(np.asarray(normal_scores, dtype=np.float64))
     if len(s) == 0:
-        raise ValueError("Không có điểm Normal để chọn ngưỡng")
+        raise ValueError("No Normal scores to choose a threshold from")
     n = len(s)
     max_fp = int(np.floor(target_fpr * n))
     if max_fp <= 0:
         return float(min(1.0, s[-1] + 1e-6))
     if max_fp >= n:
         return 0.0
-    # s[n - max_fp:] có đúng max_fp phần tử; nếu có giá trị trùng, nhích lên phần tử kế tiếp
+    # s[n - max_fp:] has exactly max_fp elements; on ties, move up to the next element
     idx = n - max_fp
     thr = float(s[idx])
-    # Nếu số phần tử >= thr vượt quá max_fp do trùng giá trị, tăng nhẹ lên > thr
+    # If ties push the count of elements >= thr above max_fp, nudge slightly above thr
     if int((s >= thr).sum()) > max_fp:
         higher = s[s > thr]
         thr = float(higher[0]) if len(higher) > 0 else float(min(1.0, thr + 1e-6))
@@ -110,7 +110,7 @@ def threshold_for_normal_fpr(normal_scores: np.ndarray, target_fpr: float) -> fl
 
 
 def frames_to_snippet_series(frame_scores: np.ndarray, clip_stride: int = 8) -> np.ndarray:
-    """Lấy mẫu lại chuỗi điểm frame thành chuỗi điểm snippet cách nhau clip_stride (khớp app TV4)."""
+    """Resample a frame score sequence into a snippet score sequence spaced by clip_stride (matches the TV4 app)."""
     s = np.asarray(frame_scores, dtype=np.float64)
     if len(s) == 0:
         return s
@@ -130,7 +130,7 @@ def evaluate_threshold_on_scores(
     low_margin: float = 0.1,
     cooldown_seconds: float = 5.0,
 ) -> dict:
-    """Đánh giá đầy đủ một ngưỡng: normal FPR, overall FPR, TPR, và số báo động giả/giờ."""
+    """Full evaluation of one threshold: normal FPR, overall FPR, TPR and false alarms per hour."""
     sm_scores = {v: moving_average(s, smooth_window) for v, s in scores.items()}
     norm_vids = [v for v in sm_scores if video_class[v].startswith(normal_class)]
     anom_vids = [v for v in sm_scores if not video_class[v].startswith(normal_class)]
@@ -182,7 +182,7 @@ def evaluate_threshold_on_scores(
 
 @torch.no_grad()
 def score_split_from_features(head, fdir: Path, videos, clip_len: int, device: str):
-    """Chấm toàn bộ video trong một split từ feature đã trích -> ({video: frame_scores}, {video: class})."""
+    """Score every video of a split from extracted features -> ({video: frame_scores}, {video: class})."""
     head.eval()
     scores, vclass = {}, {}
     for v, c, n in videos:
@@ -210,7 +210,7 @@ def calibrate_thresholds(
     calibration_split: str = "val",
     app_target: float = 0.01,
 ) -> dict:
-    """Chọn bảng ngưỡng cho mọi cặp (smooth_window, target_fpr) và kiểm chứng trên test nếu có."""
+    """Build the threshold table for every (smooth_window, target_fpr) pair and verify on test if available."""
     norm_vids = [v for v in cal_scores if cal_vclass[v].startswith(normal_class)]
     entries = []
     for sw in smooth_windows:
@@ -241,9 +241,9 @@ def calibrate_thresholds(
                 )
             entries.append(item)
 
-    # Khuyến nghị cho TV4: smooth_window=3 (hoặc nhỏ nhất có sẵn) và mục tiêu app_target (mặc định 1%).
-    # Ngưỡng hiệu chuẩn trên 80 video Normal của val bị "nới" khi sang test (val 1% -> test ~7-8% Normal FPR),
-    # nên chọn mục tiêu chặt; mục tiêu không có trong bảng -> lấy mục tiêu gần nhất.
+    # Recommendation for TV4: smooth_window=3 (or the smallest available) and target app_target (default 1%).
+    # Thresholds calibrated on the 80 Normal val videos loosen on test (val 1% -> test ~7-8% normal FPR),
+    # so pick a strict target; a target missing from the table -> use the nearest target.
     preferred_sw = 3 if 3 in smooth_windows else smooth_windows[0]
     cands = [e for e in entries if e["smooth_window"] == preferred_sw] or entries
     rec = min(cands, key=lambda e: abs(e["target_normal_fpr"] - app_target))
@@ -293,13 +293,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default="configs/m3_swin3d.yaml")
     ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
-    ap.add_argument("--ckpt", help="MIL checkpoint (weights/<model>_mil.pt) khi chạy từ feature val")
-    ap.add_argument("--features", help="thư mục feature (chứa val/ và test/)")
-    ap.add_argument("--predictions", help="file .npz điểm test (chế độ phân tích chẩn đoán)")
-    ap.add_argument("--tag", help="tên định danh model trong thresholds.json")
+    ap.add_argument("--ckpt", help="MIL checkpoint (weights/<model>_mil.pt) when running from val features")
+    ap.add_argument("--features", help="feature folder (containing val/ and test/)")
+    ap.add_argument("--predictions", help="test score .npz file (diagnostic mode)")
+    ap.add_argument("--tag", help="model identifier in thresholds.json")
     ap.add_argument("--targets", nargs="+", type=float, default=list(DEFAULT_TARGETS))
     ap.add_argument("--app_target", type=float, default=0.01,
-                    help="mục tiêu Normal FPR (trên tập hiệu chuẩn) dùng làm ngưỡng khuyến nghị cho app")
+                    help="target normal FPR (on the calibration set) used for the recommended app threshold")
     ap.add_argument("--smooth_windows", nargs="+", type=int, default=[1, 3])
     ap.add_argument("--trigger_count", type=int, default=3)
     ap.add_argument("--low_margin", type=float, default=0.1)
@@ -330,7 +330,7 @@ def main():
         report["source"] = str(pred_path.as_posix())
     else:
         if not args.ckpt:
-            ap.error("Cần truyền --ckpt (chế độ val features) hoặc --predictions (chế độ .npz)")
+            ap.error("Pass --ckpt (val features mode) or --predictions (.npz mode)")
         device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
         fdir = Path(args.features or feature_dir(cfg))
         state = torch.load(args.ckpt, map_location="cpu", weights_only=False)
@@ -368,7 +368,7 @@ def main():
     shared_path = update_shared_thresholds_file(out_tables, tag, report)
 
     rec = report["recommended_for_app"]
-    print(f"[{tag}] Khuyến nghị cho TV4 (split={report['calibration_split']}): "
+    print(f"[{tag}] Recommendation for TV4 (split={report['calibration_split']}): "
           f"threshold={rec['threshold']:.4f}, smooth_window={rec['smooth_window']}, "
           f"target_normal_fpr={rec['target_normal_fpr']:.0%}")
     for row in report["table"]:
@@ -376,7 +376,7 @@ def main():
         print(f"  sw={row['smooth_window']} target_fpr={row['target_normal_fpr']:.0%} -> thr={row['threshold']:.4f} | "
               f"norm_fpr={m['normal_video_fpr']:.4f} | frame_tpr={m.get('frame_tpr', float('nan')):.4f} | "
               f"false_alerts/h={m['false_alerts_per_hour']:.2f}")
-    print(f"Đã lưu -> {per_model_path} & {shared_path}")
+    print(f"Saved -> {per_model_path} & {shared_path}")
 
 
 if __name__ == "__main__":

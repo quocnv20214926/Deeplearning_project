@@ -1,17 +1,17 @@
 """[Owner: TV1] M1: R(2+1)D-18 pretrained Kinetics-400 (Tran et al., CVPR 2018).
 
-Mỗi tích chập 3D được tách thành tích chập không gian 2D + tích chập thời gian 1D.
-Trọng số torchvision nhận clip 16x112x112 chuẩn hoá theo Kinetics — đúng đầu ra của src/data/transforms.py.
+Each 3D convolution is factorised into a 2D spatial convolution + a 1D temporal convolution.
+The torchvision weights take Kinetics-normalised 16x112x112 clips — exactly the output of src/data/transforms.py.
 """
 import torch.nn as nn
 from torchvision.models.video import R2Plus1D_18_Weights, r2plus1d_18
 
 
 class R2Plus1DBackbone(nn.Module):
-    """(B, 3, T, H, W) -> feature (B, 512). Head (ClsHead/MILHead) gắn riêng.
+    """(B, 3, T, H, W) -> features (B, 512). The head (ClsHead/MILHead) is attached separately.
 
-    set_freeze("none" | "backbone" | "partial"): "partial" đóng băng stem + layer1 + layer2 và chỉ
-    fine-tune layer3, layer4. BatchNorm của phần bị đóng băng giữ nguyên thống kê khi train.
+    set_freeze("none" | "backbone" | "partial"): "partial" freezes stem + layer1 + layer2 and only
+    fine-tunes layer3, layer4. BatchNorm in the frozen part keeps its statistics during training.
     """
 
     feat_dim = 512

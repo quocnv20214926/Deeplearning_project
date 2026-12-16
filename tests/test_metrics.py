@@ -48,7 +48,7 @@ def test_per_class_excludes_normal():
 
 def test_per_class_ignores_classes_not_in_labels():
     s, l, c = _toy()
-    c["extra_train_video"] = "Robbery"  # không có trong labels
+    c["extra_train_video"] = "Robbery"  # not in labels
     assert "Robbery" not in M.per_class_auc(s, l, c)
 
 
@@ -106,7 +106,7 @@ def test_video_auc_perfect_and_aggregations():
 
 
 def _ref_clip_starts(n_frames, clip_len, stride):
-    """Bản sao logic clip_starts của TV1 (src/data/ucf_crime.py) để kiểm tra tích hợp."""
+    """Copy of TV1's clip_starts logic (src/data/ucf_crime.py) for an integration check."""
     last = max(n_frames - clip_len, 0)
     starts = list(range(0, last + 1, stride))
     if starts[-1] != last:
@@ -116,13 +116,13 @@ def _ref_clip_starts(n_frames, clip_len, stride):
 
 def test_clips_to_frame_with_explicit_starts_covers_every_frame():
     for n in (5, 16, 17, 53, 100):
-        starts = _ref_clip_starts(n, 16, 16)               # test_clip_stride mặc định = clip_len
+        starts = _ref_clip_starts(n, 16, 16)               # default test_clip_stride = clip_len
         out = M.clips_to_frame(np.linspace(0.1, 0.9, len(starts)), n, 16, starts=starts)
         assert len(out) == n and np.isfinite(out).all()
 
 
 def test_clips_to_frame_last_clip_overlap_is_averaged():
-    out = M.clips_to_frame([0.0, 1.0], 20, 16, starts=[0, 4])   # frame 4..15 do cả 2 clip phủ
+    out = M.clips_to_frame([0.0, 1.0], 20, 16, starts=[0, 4])   # frames 4..15 are covered by both clips
     assert out[0] == 0.0 and out[10] == 0.5 and out[19] == 1.0
 
 

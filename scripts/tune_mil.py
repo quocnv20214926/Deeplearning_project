@@ -1,11 +1,11 @@
-"""[Owner: TV3] Quét ablation & tinh chỉnh siêu tham số MIL (Tuần 4-5).
+"""[Owner: TV3] MIL ablation sweep & hyper-parameter tuning (weeks 4-5).
 
-So sánh có hệ thống trên cùng bộ feature đã trích:
-- Kiến trúc head: MLP (Sultani 2018) vs RTFM (Multi-scale Temporal Conv + Top-k + Feature Magnitude)
-- Số segment: 32 vs 64
+Systematic comparison on the same extracted features:
+- Head architecture: MLP (Sultani 2018) vs RTFM (multi-scale temporal conv + top-k + feature magnitude)
+- Number of segments: 32 vs 64
 - Optimizer / LR / Regularization (lambda_smooth, lambda_sparse)
 
-Ví dụ:
+Examples:
     python scripts/tune_mil.py --config configs/m3_swin3d.yaml --preset ablation
     python scripts/tune_mil.py --config configs/m3_swin3d.yaml --preset full --tag swin3d_t
 """
@@ -90,8 +90,8 @@ def run_sweep(cfg_base, fdir, experiments, device, tag, out_dir, results_dir, it
         }
         rows.append(row)
 
-    # Chọn cấu hình CHỈ theo tập val (val_video_auc) — không dùng số liệu test để tránh rò rỉ;
-    # test_frame_auc chỉ để báo cáo. Hoà điểm val -> ưu tiên head đơn giản hơn (mlp), rồi theo tên.
+    # Select configurations ONLY on the val set (val_video_auc) — test numbers are never used, to avoid leakage;
+    # test_frame_auc is for reporting only. Ties on val -> prefer the simpler head (mlp), then by name.
     rows.sort(key=lambda r: (-r["val_video_auc"], r["head"] != "mlp", r["name"]))
     for r in rows:
         r["selected_by"] = "val_video_auc"
@@ -111,17 +111,17 @@ def run_sweep(cfg_base, fdir, experiments, device, tag, out_dir, results_dir, it
             shutil.copy2(best_row["ckpt"], best_dst)
         print(f"\nBest MIL (theo val): {best_row['run']} | val_video_auc={best_row['val_video_auc']:.4f} "
               f"| test_frame_auc={best_row['test_frame_auc']} -> {best_dst}")
-    print(f"Đã lưu bảng ablation -> {csv_path} và {json_path}")
+    print(f"Saved ablation table -> {csv_path} and {json_path}")
     return rows, csv_path, json_path
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
-    ap.add_argument("--features", help="thư mục feature (mặc định data/features/<model>)")
+    ap.add_argument("--features", help="feature folder (default data/features/<model>)")
     ap.add_argument("--preset", choices=list(PRESETS), default="ablation")
     ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
-    ap.add_argument("--tag", help="tiền tố tên kết quả (mặc định: tên model)")
+    ap.add_argument("--tag", help="result name prefix (default: model name)")
     ap.add_argument("--iterations", type=int)
     ap.add_argument("--out_dir", default=str(ROOT / "weights"))
     ap.add_argument("--results_dir", default=str(ROOT / "results"))

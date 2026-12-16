@@ -1,7 +1,7 @@
-"""[Owner: TV1] Test M1 R(2+1)D-18 và B0 MobileNetV3-GRU.
+"""[Owner: TV1] Tests for M1 R(2+1)D-18 and B0 MobileNetV3-GRU.
 
-    pytest tests/                       # test nhanh (trọng số ngẫu nhiên, CPU)
-    RUN_SLOW=1 pytest tests/            # + tải trọng số pretrained, train thử trên GPU với clip thật
+    pytest tests/                       # quick tests (random weights, CPU)
+    RUN_SLOW=1 pytest tests/            # + download pretrained weights, test training on GPU with real clips
 """
 import os
 
@@ -15,7 +15,7 @@ from src.models.mobilenet_gru import IMAGENET_MEAN, IMAGENET_STD, MobileNetGRU
 from src.models.r2plus1d import R2Plus1DBackbone
 
 TV1_MODELS = {"r2plus1d_18": 512, "mobilenet_gru": 256}
-slow = pytest.mark.skipif(not os.environ.get("RUN_SLOW"), reason="đặt RUN_SLOW=1 để chạy")
+slow = pytest.mark.skipif(not os.environ.get("RUN_SLOW"), reason="set RUN_SLOW=1 to run")
 
 
 @pytest.mark.parametrize("name,dim", TV1_MODELS.items())
@@ -31,7 +31,7 @@ def test_backbone_and_head(name, dim):
 
 
 def test_mobilenet_renormalisation():
-    """Đầu vào chuẩn hoá Kinetics phải thành đúng ảnh chuẩn hoá ImageNet."""
+    """Kinetics-normalised input must become exactly the ImageNet-normalised image."""
     m = MobileNetGRU(pretrained=False)
     pixels = torch.rand(1, 3, 8, 8)
     k_mean, k_std = (torch.tensor(v).view(1, 3, 1, 1) for v in (KINETICS_MEAN, KINETICS_STD))
@@ -64,17 +64,17 @@ def test_pretrained_weights(name):
 
 
 @slow
-@pytest.mark.skipif(not torch.cuda.is_available(), reason="cần GPU")
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a GPU")
 @pytest.mark.parametrize("name", TV1_MODELS)
 def test_overfit_real_clips(name):
-    """Dữ liệu thật + backbone + ClsHead học thuộc được 8 clip (kiểm tra cả pipeline)."""
+    """Real data + backbone + ClsHead can memorise 8 clips (checks the whole pipeline)."""
     from src.data.transforms import ClipTransform
     from src.data.ucf_crime import UCFCrimeClips, data_paths
     from src.utils.config import load_config
 
     cfg = load_config("configs/base.yaml")
     if not (data_paths(cfg)["split_dir"] / "train.txt").exists():
-        pytest.skip("chưa chạy scripts/prepare_data.py")
+        pytest.skip("scripts/prepare_data.py has not been run")
     ds = UCFCrimeClips(cfg, "train", ClipTransform(112))
     normal = [i for i, it in enumerate(ds.items) if it[2] == 0][:4]
     anomaly = [i for i, it in enumerate(ds.items) if it[2] > 0][:4]

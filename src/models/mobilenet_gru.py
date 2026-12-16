@@ -1,7 +1,7 @@
-"""[Owner: TV1] B0: MobileNetV3 (ImageNet) trích feature từng frame + GRU theo thời gian.
+"""[Owner: TV1] B0: MobileNetV3 (ImageNet) per-frame features + GRU over time.
 
-CNN 2D nhìn từng frame riêng lẻ, chỉ GRU mô hình hoá chuyển động -> so với các mô hình 3D để
-chứng minh lợi ích của tích chập không gian–thời gian. Đây cũng là mô hình nhẹ nhất (mốc FPS cho edge).
+The 2D CNN looks at each frame separately and only the GRU models motion -> compared with the 3D models to
+show the benefit of spatio-temporal convolution. It is also the lightest model (FPS reference for edge devices).
 """
 import torch
 import torch.nn as nn
@@ -19,12 +19,12 @@ _VARIANTS = {
 
 
 class MobileNetGRU(nn.Module):
-    """(B, 3, T, H, W) -> feature (B, hidden): trạng thái ẩn cuối của GRU (chỉ phụ thuộc frame quá khứ,
-    nên chạy được online trên luồng video).
+    """(B, 3, T, H, W) -> features (B, hidden): the last GRU hidden state (depends only on past frames,
+    so it can run online on a video stream).
 
-    Clip vào đã chuẩn hoá theo Kinetics (transforms.py, dùng chung với các mô hình 3D) nhưng MobileNetV3
-    được train với chuẩn hoá ImageNet -> mô hình tự đổi chuẩn hoá bên trong.
-    set_freeze("backbone" | "partial") đóng băng toàn bộ CNN, chỉ train GRU; "none" train tất cả.
+    Input clips are Kinetics-normalised (transforms.py, shared with the 3D models) but MobileNetV3
+    was trained with ImageNet normalisation -> the model converts the normalisation internally.
+    set_freeze("backbone" | "partial") freezes the whole CNN and trains only the GRU; "none" trains everything.
     """
 
     def __init__(self, pretrained=True, variant="large", hidden=256, num_layers=1, dropout=0.0):
@@ -54,7 +54,7 @@ class MobileNetGRU(nn.Module):
         return self
 
     def frame_features(self, x):
-        """(B, 3, T, H, W) -> feature CNN từng frame (B, T, cnn_dim)."""
+        """(B, 3, T, H, W) -> per-frame CNN features (B, T, cnn_dim)."""
         b, c, t, h, w = x.shape
         frames = x.transpose(1, 2).reshape(b * t, c, h, w) * self.scale + self.shift
         return self.cnn(frames).view(b, t, -1)

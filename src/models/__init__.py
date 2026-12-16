@@ -1,4 +1,4 @@
-"""Model registry. Mỗi thành viên đăng ký backbone của mình tại đây."""
+"""Model registry. Each member registers their backbone here."""
 from .r2plus1d import build_r2plus1d      # TV1
 from .mobilenet_gru import build_mobilenet_gru  # TV1
 from .i3d import build_i3d                # TV2
@@ -15,5 +15,5 @@ REGISTRY = {
 
 
 def build_model(name: str, num_classes: int, pretrained: bool = True):
-    """Trả về (backbone, feat_dim). Head gắn riêng trong heads.py."""
+    """Return (backbone, feat_dim). The head is attached separately in heads.py."""
     return REGISTRY[name](num_classes=num_classes, pretrained=pretrained)

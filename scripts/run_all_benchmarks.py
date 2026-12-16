@@ -1,16 +1,16 @@
-"""[Owner: TV2] Chạy evaluate + benchmark cho MỌI checkpoint trong weights/, rồi gộp results/tables/summary.csv.
+"""[Owner: TV2] Run evaluate + benchmark for EVERY checkpoint in weights/, then merge results/tables/summary.csv.
 
-    python scripts/run_all_benchmarks.py                       # tất cả: evaluate + fp32/fp16/onnx
-    python scripts/run_all_benchmarks.py --only i3d r2plus     # chỉ checkpoint có tên chứa chuỗi này
+    python scripts/run_all_benchmarks.py                       # everything: evaluate + fp32/fp16/onnx
+    python scripts/run_all_benchmarks.py --only i3d r2plus     # only checkpoints whose name contains these strings
     python scripts/run_all_benchmarks.py --precisions fp32 --no_eval
-    python scripts/run_all_benchmarks.py --summary_only        # chỉ dựng lại summary.csv từ JSON có sẵn
+    python scripts/run_all_benchmarks.py --summary_only        # only rebuild summary.csv from existing JSON
 
-Tự tìm weights/*_cls.pt và weights/*_mil.pt; cấu hình lấy từ chính checkpoint (cfg lúc train) nên khớp với
-model đã train. Nếu checkpoint train ở máy khác (đường dẫn dữ liệu khác) thêm `--set data.frames_root=...`.
-Mỗi benchmark chạy trong process riêng (RAM/VRAM sạch). Bước đã có kết quả sẽ được bỏ qua (dùng --force để chạy lại).
-Kết quả MIL do train_mil.py ghi (source=features) sẽ được chấm lại end-to-end bằng evaluate.py và ghi đè
-(bản cũ lưu ở <tag>_mil_features.json).
-fp16 chỉ chạy khi có GPU; onnx chỉ chạy khi có <onnx_dir>/<tag>_<mode>.onnx (TV4 xuất từ export_onnx.py).
+Finds weights/*_cls.pt and weights/*_mil.pt automatically; the config comes from the checkpoint itself (cfg at training time) so it
+matches the trained model. If the checkpoint was trained on another machine (different data path) add `--set data.frames_root=...`.
+Each benchmark runs in its own process (clean RAM/VRAM). Steps with existing results are skipped (use --force to re-run).
+MIL results written by train_mil.py (source=features) are rescored end to end by evaluate.py and overwritten
+(the old version is kept as <tag>_mil_features.json).
+fp16 only runs with a GPU; onnx only runs when <onnx_dir>/<tag>_<mode>.onnx exists (exported by TV4's export_onnx.py).
 """
 import argparse
 import json
@@ -73,7 +73,7 @@ def main():
         extra = (["--set", *args.set] if args.set else []) + (["--device", args.device] if args.device else [])
         runs = discover(ROOT / args.weights, args.only)
         if not runs:
-            raise SystemExit(f"Không thấy checkpoint *_cls.pt / *_mil.pt trong {args.weights}")
+            raise SystemExit(f"No *_cls.pt / *_mil.pt checkpoints in {args.weights}")
         print(f"{len(runs)} checkpoint: {[r['tag'] + '/' + r['mode'] for r in runs]}")
         for r in runs:
             base = ["--config", r["cfg"], "--ckpt", r["ckpt"], "--mode", r["mode"], "--tag", r["tag"]]
@@ -87,21 +87,21 @@ def main():
                     continue
                 cmd = [sys.executable, "-m", "src.benchmark", *base, "--precision", prec, *extra]
                 if prec == "fp16" and not has_gpu:
-                    print(f"bỏ qua fp16 {r['tag']}/{r['mode']}: không có GPU")
+                    print(f"skipping fp16 {r['tag']}/{r['mode']}: no GPU")
                     continue
                 if prec == "onnx":
                     onnx = ROOT / args.onnx_pattern.format(tag=r["tag"], mode=r["mode"])
                     if not onnx.exists():
-                        print(f"bỏ qua onnx {r['tag']}/{r['mode']}: chưa có {onnx}")
+                        print(f"skipping onnx {r['tag']}/{r['mode']}: {onnx} not found")
                         continue
                     cmd += ["--onnx", str(onnx)]
                 if run(cmd):
                     failures.append(f"benchmark {prec} {r['tag']}/{r['mode']}")
 
     rows = build_summary(tables, tables / "summary.csv")
-    print(f"\nsummary.csv: {len(rows)} dòng -> {tables / 'summary.csv'}")
+    print(f"\nsummary.csv: {len(rows)} rows -> {tables / 'summary.csv'}")
     if failures:
-        print("LỖI ở các bước:", *failures, sep="\n  ")
+        print("FAILED steps:", *failures, sep="\n  ")
         sys.exit(1)
 
 

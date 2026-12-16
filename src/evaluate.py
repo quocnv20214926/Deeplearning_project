@@ -1,17 +1,17 @@
-"""[Owner: TV2] Đánh giá trên 290 video test (dùng đúng pipeline dữ liệu của TV1):
-frame AUC, AUC theo lớp, FPR@0.5, FPR@TPR90, FPR trên video Normal, accuracy 14 lớp, ROC curve.
-Kết quả: results/tables/<tag>_<mode>.json, điểm từng frame: results/predictions/<tag>_<mode>.npz.
+"""[Owner: TV2] Evaluation on the 290 test videos (using TV1's exact data pipeline):
+frame AUC, per-class AUC, FPR@0.5, FPR@TPR90, FPR on Normal videos, 14-class accuracy, ROC curve.
+Outputs: results/tables/<tag>_<mode>.json, per-frame scores: results/predictions/<tag>_<mode>.npz.
 
     python -m src.evaluate --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_cls.pt
     python -m src.evaluate --config configs/m2_i3d.yaml --ckpt weights/i3d_r50_partial_cls.pt --tag i3d_r50_partial
-    python -m src.evaluate --config configs/base.yaml --dummy      # thử pipeline, không cần torch/dữ liệu
+    python -m src.evaluate --config configs/base.yaml --dummy      # try the pipeline without torch/data
 
-Cách chấm: UCFCrimeClips(split="test") sinh clip theo `test_clip_stride` (mặc định = clip_len, có thêm
-clip căn theo cuối video); điểm frame = trung bình điểm các clip phủ frame đó.
-  cls: điểm clip = 1 - P(Normal) (model trả logits 14 lớp).
-  mil: điểm clip = sigmoid(logit) (VideoModel mil trả logit của MILHead; mỗi clip là 1 snippet).
-Nhãn frame: data/processed/splits/test_frame_labels.npz (TV1), khoá = tên video.
-Model nạp bằng src.utils.model_io.load_model (TV3): config phải cùng `model.name` với checkpoint.
+Scoring: UCFCrimeClips(split="test") generates clips with `test_clip_stride` (default = clip_len, plus one
+clip aligned to the end of the video); frame score = mean of the scores of the clips covering that frame.
+  cls: clip score = 1 - P(Normal) (the model returns 14-class logits).
+  mil: clip score = sigmoid(logit) (the mil VideoModel returns the MIL head logit; each clip is one snippet).
+Frame labels: data/processed/splits/test_frame_labels.npz (TV1), keys = video names.
+The model is loaded with src.utils.model_io.load_model (TV3): the config must have the same `model.name` as the checkpoint.
 """
 import argparse
 import json
@@ -29,7 +29,7 @@ ROC_GRID = np.linspace(0, 1, 201)
 
 
 # --------------------------------------------------------------------------- #
-# Phần thuần numpy (test được không cần torch)
+# Pure-numpy part (testable without torch)
 # --------------------------------------------------------------------------- #
 def _clean(x):
     if isinstance(x, dict):
@@ -44,27 +44,27 @@ def _clean(x):
 
 
 def load_labels(path):
-    """test_frame_labels.npz -> {video: nhãn 0/1 từng ảnh}. train_mil.py (TV3) cũng import hàm này."""
+    """test_frame_labels.npz -> {video: 0/1 label per image}. TV3's train_mil.py also imports this function."""
     d = np.load(path, allow_pickle=True)
     return {k: np.asarray(d[k]).astype(int) for k in d.files}
 
 
 def check_alignment(n_frames: dict, labels: dict):
-    """n_frames: {video: số ảnh} theo split của TV1; labels: {video: nhãn từng ảnh}."""
+    """n_frames: {video: number of images} from TV1's split; labels: {video: per-image labels}."""
     a, b = set(n_frames), set(labels)
     if a != b:
-        raise ValueError(f"Video split vs file nhãn không khớp: thiếu nhãn={sorted(a - b)[:5]}, "
-                         f"thừa nhãn={sorted(b - a)[:5]} (khoá npz mẫu: {sorted(b)[:3]})")
+        raise ValueError(f"Split videos vs label file mismatch: missing labels={sorted(a - b)[:5]}, "
+                                          f"extra labels={sorted(b - a)[:5]} (sample npz keys: {sorted(b)[:3]})")
     bad = {v: (n_frames[v], len(labels[v])) for v in a if n_frames[v] != len(labels[v])}
     if bad:
-        raise ValueError(f"Số ảnh ≠ số nhãn (ảnh, nhãn): {dict(list(bad.items())[:5])}")
+        raise ValueError(f"Image count != label count (images, labels): {dict(list(bad.items())[:5])}")
 
 
 def assemble(items, clip_score, clip_prob, n_frames, clip_len):
-    """Ghép điểm clip về từng frame.
-    items[i] = (video, start, class_id) của clip i (UCFCrimeClips.items, đúng thứ tự loader);
-    clip_score [n_clip], clip_prob [n_clip, K] hoặc None (chế độ mil: không có phân loại lớp).
-    Trả (scores, class_id thật, class_id dự đoán) theo video; pred_id rỗng nếu clip_prob=None."""
+    """Map clip scores back to frames.
+    items[i] = (video, start, class_id) of clip i (UCFCrimeClips.items, in loader order);
+    clip_score [n_clip], clip_prob [n_clip, K] or None (mil mode: no class prediction).
+    Returns (scores, true class_id, predicted class_id) per video; pred_id is empty when clip_prob=None."""
     by = defaultdict(list)
     for i, (v, _, _) in enumerate(items):
         by[v].append(i)
@@ -78,7 +78,7 @@ def assemble(items, clip_score, clip_prob, n_frames, clip_len):
 
 
 def evaluate_scores(scores, labels, video_class, thr=0.5, normal="Normal", true_cls_idx=None, pred_cls_idx=None):
-    """scores/labels: {video: array}; video_class: {video: tên lớp}."""
+    """scores/labels: {video: array}; video_class: {video: class name}."""
     fpr, tpr, _ = M.roc_points(scores, labels)
     res = {
         "n_videos": len(labels),
@@ -106,7 +106,7 @@ def write_outputs(res, scores, tag, mode, out_dir="results"):
 
 
 # --------------------------------------------------------------------------- #
-# Chạy model thật (cần torch + code của TV1/TV3)
+# Run the real model (needs torch + TV1/TV3 code)
 # --------------------------------------------------------------------------- #
 def run_model_eval(cfg, args):
     import torch
@@ -120,9 +120,9 @@ def run_model_eval(cfg, args):
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     amp = (not args.no_amp) and device.startswith("cuda")
     id2name = {i: n for n, i in CLASS_TO_ID.items()}
-    class_names = get_class_names(cfg)                     # thứ tự = chỉ số output của ClsHead
+    class_names = get_class_names(cfg)                     # order = ClsHead output index
     if [id2name[i] for i in range(len(id2name))] != class_names:
-        raise RuntimeError("CLASS_TO_ID (TV1) khác thứ tự CLASSES (TV3): điểm/accuracy sẽ sai")
+        raise RuntimeError("CLASS_TO_ID (TV1) differs from the CLASSES order (TV3): scores/accuracy would be wrong")
     normal_id = normal_index(class_names, NORMAL)
 
     n_frames = {v: n for v, _, n in read_split(cfg, "test")}
@@ -133,7 +133,7 @@ def run_model_eval(cfg, args):
     loader = DataLoader(ds, batch_size=args.batch_size, shuffle=False,
                         num_workers=cfg["train"].get("num_workers", 4), pin_memory=device.startswith("cuda"))
     model = load_model(cfg, args.mode, args.ckpt, device)
-    print(f"{len(n_frames)} video, {len(ds)} clip test | thiết bị {device} | AMP {amp}", flush=True)
+    print(f"{len(n_frames)} videos, {len(ds)} test clips | device {device} | AMP {amp}", flush=True)
 
     probs, mil_scores = [], []
     with torch.no_grad():
@@ -160,7 +160,7 @@ def run_model_eval(cfg, args):
 
 
 # --------------------------------------------------------------------------- #
-# Chế độ chạy thử
+# Dry-run mode
 # --------------------------------------------------------------------------- #
 def make_dummy(seed=0, noise=0.25):
     rng = np.random.default_rng(seed)
@@ -184,11 +184,11 @@ def make_dummy(seed=0, noise=0.25):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI", help="ghi đè config như train.py")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="config overrides, as in train.py")
     ap.add_argument("--ckpt")
     ap.add_argument("--mode", choices=["cls", "mil"], default="cls")
-    ap.add_argument("--tag", help="mặc định: tên file config")
-    ap.add_argument("--stride", type=int, help="ghi đè stride clip test (mặc định: data.test_clip_stride)")
+    ap.add_argument("--tag", help="default: config file name")
+    ap.add_argument("--stride", type=int, help="override the test clip stride (default: data.test_clip_stride)")
     ap.add_argument("--out_dir", default="results")
     ap.add_argument("--device")
     ap.add_argument("--batch_size", type=int, default=32)
@@ -202,7 +202,7 @@ def main():
         normal = "NormalVideos"
     else:
         if not args.ckpt:
-            ap.error("--ckpt là bắt buộc (hoặc dùng --dummy)")
+            ap.error("--ckpt is required (or use --dummy)")
         t0 = time.time()
         scores, labels, vclass, ti, pi, normal = run_model_eval(cfg, args)
         print(f"Inference xong sau {time.time() - t0:.0f}s")

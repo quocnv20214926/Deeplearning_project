@@ -9,7 +9,7 @@ from src.benchmark import summarize_latencies
 from src.utils import metrics as M
 
 
-def _ref_clip_starts(n_frames, clip_len, stride):          # bản sao clip_starts của TV1
+def _ref_clip_starts(n_frames, clip_len, stride):          # copy of TV1's clip_starts
     last = max(n_frames - clip_len, 0)
     starts = list(range(0, last + 1, stride))
     if starts[-1] != last:
@@ -65,7 +65,7 @@ def test_check_alignment_errors_are_descriptive():
             E.check_alignment(n, labels)
         except ValueError:
             continue
-        raise AssertionError("phải báo lỗi")
+        raise AssertionError("should have raised")
     E.check_alignment({"a": 3, "b": 3}, labels)
 
 
@@ -83,7 +83,7 @@ def test_assemble_mil_has_no_class_predictions():
 
 
 def test_names_imported_by_tv3_train_mil_exist():
-    """train_mil.py (TV3) cần các tên này từ src.evaluate; không được xoá/đổi."""
+    """TV3's train_mil.py needs these names from src.evaluate; do not remove/rename them."""
     from src.evaluate import evaluate_scores, load_labels, write_outputs  # noqa: F401
 
 

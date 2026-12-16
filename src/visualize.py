@@ -1,11 +1,11 @@
-"""[Owner: TV2] Hình cho báo cáo từ results/tables/*.json và summary.csv:
-  roc.png              ROC của các model (chỉ chế độ/tên được chọn)
-  per_class_auc.png    AUC theo từng lớp bất thường
-  pareto_<gpu|cpu>_<precision>.png   AUC vs FPS (kích thước điểm = VRAM đỉnh; hình tròn = cls, tam giác = mil)
+"""[Owner: TV2] Report figures from results/tables/*.json and summary.csv:
+  roc.png              ROC of the models (selected modes/names only)
+  per_class_auc.png    AUC per anomaly class
+  pareto_<gpu|cpu>_<precision>.png   AUC vs FPS (marker size = peak VRAM; circle = cls, triangle = mil)
 
-    python -m src.visualize                       # tất cả hình, đọc results/tables, ghi results/figures
+    python -m src.visualize                       # every figure, reads results/tables, writes results/figures
     python -m src.visualize --only roc pareto --names r2plus1d_18_cls i3d_r50_full_cls
-Chạy `python scripts/run_all_benchmarks.py --summary_only` trước để có summary.csv.
+Run `python scripts/run_all_benchmarks.py --summary_only` first to get summary.csv.
 """
 import argparse
 import csv
@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 
 
 def load_eval_tables(tables_dir="results/tables", names=None):
-    """{name: json} cho các file <tag>_<cls|mil>.json (bỏ *_bench.json)."""
+    """{name: json} for the <tag>_<cls|mil>.json files (skips *_bench.json)."""
     out = {}
     for p in sorted(Path(tables_dir).glob("*.json")):
         if p.stem.endswith("_bench") or not (p.stem.endswith("_cls") or p.stem.endswith("_mil")):
@@ -71,7 +71,7 @@ def plot_per_class(evals, out):
         ax.bar(x + (i - (n - 1) / 2) * w, [np.nan if v is None else v for v in vals], w, label=name)
     ax.axhline(0.5, color="k", ls="--", lw=0.8)
     ax.set_xticks(x, classes, rotation=45, ha="right")
-    ax.set(ylabel="Frame AUC", ylim=(0, 1), title="AUC theo lớp (lớp đó + toàn bộ video Normal)")
+    ax.set(ylabel="Frame AUC", ylim=(0, 1), title="Per-class AUC (that class + all Normal videos)")
     ax.legend(fontsize=7, ncol=2)
     fig.tight_layout()
     fig.savefig(out, dpi=200)
@@ -101,7 +101,7 @@ def plot_pareto(rows, out, precision="fp32", kind="gpu"):
     ax.set_xscale("log")
     ax.margins(x=0.25, y=0.15)
     ax.set(xlabel="FPS (log)", ylabel="Frame AUC",
-           title=f"AUC vs FPS — {kind.upper()}, {precision} (kích thước ∝ VRAM đỉnh; ○ cls, △ mil)")
+           title=f"AUC vs FPS — {kind.upper()}, {precision} (size ∝ peak VRAM; ○ cls, △ mil)")
     ax.grid(alpha=0.3)
     fig.tight_layout()
     fig.savefig(out, dpi=200)
@@ -112,9 +112,9 @@ def plot_pareto(rows, out, precision="fp32", kind="gpu"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tables", default="results/tables")
-    ap.add_argument("--summary", default=None, help="mặc định: <tables>/summary.csv")
+    ap.add_argument("--summary", default=None, help="default: <tables>/summary.csv")
     ap.add_argument("--out", default="results/figures")
-    ap.add_argument("--names", nargs="*", help="chỉ vẽ các model này cho roc/per_class (vd. r2plus1d_18_cls)")
+    ap.add_argument("--names", nargs="*", help="only plot these models for roc/per_class (e.g. r2plus1d_18_cls)")
     ap.add_argument("--only", nargs="*", choices=["roc", "per_class", "pareto"])
     args = ap.parse_args()
     out = Path(args.out)
@@ -131,7 +131,7 @@ def main():
     if "pareto" in only:
         sp = Path(args.summary or Path(args.tables) / "summary.csv")
         if not sp.exists():
-            print(f"Chưa có {sp}: chạy `python scripts/run_all_benchmarks.py --summary_only` trước")
+            print(f"{sp} not found: run `python scripts/run_all_benchmarks.py --summary_only` first")
         else:
             rows = read_summary(sp)
             for kind in ("gpu", "cpu"):

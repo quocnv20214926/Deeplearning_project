@@ -1,7 +1,7 @@
-"""[Owner: TV2] Gộp results/tables/*.json -> bảng tổng hợp (summary.csv).
-Mỗi dòng = (model, mode, precision): chỉ số chính xác (từ evaluate) + chỉ số hệ thống (từ benchmark).
-AUC/FPR lấy từ lần chạy evaluate.py (mặc định có AMP fp16 trên GPU; xem cột `amp`), KHÔNG tính lại cho từng
-định dạng ONNX/FP16; cột precision chỉ nói về tốc độ/bộ nhớ.
+"""[Owner: TV2] Merge results/tables/*.json -> summary table (summary.csv).
+Each row = (model, mode, precision): accuracy metrics (from evaluate) + system metrics (from benchmark).
+AUC/FPR come from the evaluate.py run (AMP fp16 on GPU by default; see the `amp` column) and are NOT recomputed for each
+ONNX/FP16 format; the precision column only refers to speed/memory.
 """
 import csv
 import json
@@ -52,8 +52,8 @@ def build_summary(tables_dir="results/tables", out_csv="results/tables/summary.c
 
 
 def needs_eval(json_path, force=False) -> bool:
-    """True nếu chưa có kết quả end-to-end (từ evaluate.py): chưa có file, hoặc file do train_mil.py (TV3)
-    ghi từ feature (source == "features")."""
+    """True when there is no end-to-end result (from evaluate.py) yet: no file, or a file written by TV3's train_mil.py
+    from features (source == "features")."""
     p = Path(json_path)
     if force or not p.exists():
         return True
@@ -64,8 +64,8 @@ def needs_eval(json_path, force=False) -> bool:
 
 
 def keep_feature_result(tables_dir, tag):
-    """Trước khi evaluate.py ghi đè <tag>_mil.json: lưu bản chấm từ feature thành <tag>_mil_features.json
-    (để so khớp với kết quả end-to-end). Trả đường dẫn bản lưu hoặc None."""
+    """Before evaluate.py overwrites <tag>_mil.json: keep the feature-based result as <tag>_mil_features.json
+    (to compare with the end-to-end result). Returns the saved path or None."""
     tables = Path(tables_dir)
     src = tables / f"{tag}_mil.json"
     if not src.exists():
