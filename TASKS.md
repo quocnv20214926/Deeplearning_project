@@ -91,10 +91,10 @@
 **Tuần 3–4 — Mô hình**
 - [x] Fine-tune **M3 Video Swin-T** chế độ cls (`weights/swin3d_t_cls.pt`: Frame AUC 0.7728, 834 FPS FP32 T4)
 - [x] M3 chế độ MIL (`weights/swin3d_t_mil.pt`: Frame AUC 0.7885, normal FPR@0.5 = 0.0488)
-- [ ] Ablation: thêm temporal conv/top-k (kiểu RTFM) vào MIL head trên model tốt nhất *(code `RTFMMILHead`, `rtfm_mil_loss`, `scripts/tune_mil.py` & notebook Kaggle đã xong + unit test pass; chờ chạy full feature trên Kaggle GPU)*
+- [x] Ablation: thêm temporal conv/top-k (kiểu RTFM) vào MIL head trên model tốt nhất (`results/tables/swin3d_t_mil_ablation.csv`: 8 cấu hình, chọn theo val → MLP S=32 AdamW 5e-4, test AUC 0.7887; RTFM 0.762–0.791, không vượt nhất quán; frozen K400 0.7539 vs full 0.7885)
 
 **Tuần 5**
-- [ ] Tinh chỉnh model tốt nhất (lr, augmentation, số segment 32 vs 64) *(đã cài đặt trong `scripts/tune_mil.py` & `notebooks/kaggle_tv3_train.ipynb` mục E; chờ chạy trên Kaggle GPU)*
+- [x] Tinh chỉnh model tốt nhất (lr, segment 32 vs 64, λ_sparse; partial fine-tune + label smoothing 0.1: Swin `cls` 0.7728 → 0.7841)
 - [x] Chọn **ngưỡng cảnh báo** theo FPR mục tiêu → bàn giao TV4 (`src/select_threshold.py`, `results/tables/thresholds.json`: Swin-T MIL τ=0.479 @ 5% normal FPR, R(2+1)D K400 MIL τ=0.067; chạy lại với `--features` trên Kaggle để hiệu chuẩn bằng tập val)
 
 **Tuần 6**

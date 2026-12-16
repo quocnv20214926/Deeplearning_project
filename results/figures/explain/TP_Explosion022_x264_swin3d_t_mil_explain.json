@@ -1,0 +1,44 @@
+{
+  "video": "TP_Explosion022_x264",
+  "model": "swin3d_t",
+  "mode": "mil",
+  "ckpt": "weights/swin3d_t_mil_best.pt",
+  "n_sampled_frames": 360,
+  "n_clips": 44,
+  "peak_clip": {
+    "time_range_sec": [
+      77.33,
+      82.33
+    ],
+    "score": 0.9997,
+    "pred_class": "Anomaly",
+    "pred_prob": 0.9997,
+    "temporal_importance": [
+      0.0973,
+      0.109,
+      0.1325,
+      0.1426,
+      0.1393,
+      0.1104,
+      0.0559,
+      0.029,
+      0.0297,
+      0.0291,
+      0.0272,
+      0.0234,
+      0.0176,
+      0.0163,
+      0.0195,
+      0.021
+    ]
+  },
+  "low_clip": {
+    "time_range_sec": [
+      61.33,
+      66.33
+    ],
+    "score": 0.0017,
+    "pred_class": "NormalVideos"
+  },
+  "figure": "results/figures/explain/TP_Explosion022_x264_swin3d_t_mil_explain.png"
+}

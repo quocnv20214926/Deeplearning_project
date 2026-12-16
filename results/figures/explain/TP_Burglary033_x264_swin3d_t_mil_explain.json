@@ -1,0 +1,44 @@
+{
+  "video": "TP_Burglary033_x264",
+  "model": "swin3d_t",
+  "mode": "mil",
+  "ckpt": "weights/swin3d_t_mil_best.pt",
+  "n_sampled_frames": 126,
+  "n_clips": 14,
+  "peak_clip": {
+    "time_range_sec": [
+      5.33,
+      10.33
+    ],
+    "score": 0.9999,
+    "pred_class": "Anomaly",
+    "pred_prob": 0.9999,
+    "temporal_importance": [
+      0.0868,
+      0.0831,
+      0.0757,
+      0.073,
+      0.075,
+      0.0712,
+      0.0617,
+      0.0527,
+      0.0442,
+      0.041,
+      0.0431,
+      0.046,
+      0.0497,
+      0.0569,
+      0.0674,
+      0.0726
+    ]
+  },
+  "low_clip": {
+    "time_range_sec": [
+      32.0,
+      37.0
+    ],
+    "score": 0.918,
+    "pred_class": "Anomaly"
+  },
+  "figure": "results/figures/explain/TP_Burglary033_x264_swin3d_t_mil_explain.png"
+}

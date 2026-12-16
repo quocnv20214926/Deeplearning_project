@@ -90,13 +90,11 @@ def run_sweep(cfg_base, fdir, experiments, device, tag, out_dir, results_dir, it
         }
         rows.append(row)
 
-    rows.sort(
-        key=lambda r: (
-            r["test_frame_auc"] if r["test_frame_auc"] is not None else -1.0,
-            r["val_video_auc"],
-        ),
-        reverse=True,
-    )
+    # Chọn cấu hình CHỈ theo tập val (val_video_auc) — không dùng số liệu test để tránh rò rỉ;
+    # test_frame_auc chỉ để báo cáo. Hoà điểm val -> ưu tiên head đơn giản hơn (mlp), rồi theo tên.
+    rows.sort(key=lambda r: (-r["val_video_auc"], r["head"] != "mlp", r["name"]))
+    for r in rows:
+        r["selected_by"] = "val_video_auc"
 
     csv_path = results_dir / "tables" / f"{tag}_mil_ablation.csv"
     json_path = results_dir / "tables" / f"{tag}_mil_ablation.json"
@@ -111,7 +109,7 @@ def run_sweep(cfg_base, fdir, experiments, device, tag, out_dir, results_dir, it
         best_dst = out_dir / f"{tag}_mil_best.pt"
         if Path(best_row["ckpt"]).is_file():
             shutil.copy2(best_row["ckpt"], best_dst)
-        print(f"\nBest MIL: {best_row['run']} | val_video_auc={best_row['val_video_auc']:.4f} "
+        print(f"\nBest MIL (theo val): {best_row['run']} | val_video_auc={best_row['val_video_auc']:.4f} "
               f"| test_frame_auc={best_row['test_frame_auc']} -> {best_dst}")
     print(f"Đã lưu bảng ablation -> {csv_path} và {json_path}")
     return rows, csv_path, json_path

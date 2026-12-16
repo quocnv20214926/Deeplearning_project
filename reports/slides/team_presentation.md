@@ -70,6 +70,19 @@ paginate: true
 
 ---
 
+## 5b. Ablation Swin-T & MIL head *(TV3)*
+
+| Thí nghiệm | Biến thể | Frame AUC |
+|---|---|---:|
+| Fine-tune backbone (MIL) | Frozen K400 → **Full fine-tune** | 0.754 → **0.789** |
+| Chống overfit (`cls`) | Full → **Partial stage 3–4 + label smoothing 0.1** | 0.773 → **0.784** |
+| MIL head (chọn theo val) | **MLP S=32 AdamW** / RTFM S=32 / RTFM S=64 | **0.789** / 0.762–0.791 / 0.770 |
+
+- Chọn cấu hình **chỉ theo val** → MLP S=32 AdamW 5e-4: AUC 0.789, **Normal FPR@0.5 = 3.8%**.
+- RTFM (temporal conv + top-k) nhạy lr, không vượt MLP nhất quán trên feature 64×64 @ 3 fps; 64 segment không giúp.
+
+---
+
 ## 6. Chọn ngưỡng cảnh báo theo FPR & Bàn giao TV4 *(TV3)*
 
 - Hiệu chuẩn ngưỡng (`src/select_threshold.py`) đồng bộ **Moving Average (`sw=3`) + Hysteresis (`trigger=3`)** của `app/alerts.py`:

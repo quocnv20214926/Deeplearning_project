@@ -208,6 +208,7 @@ def calibrate_thresholds(
     low_margin: float = 0.1,
     cooldown_seconds: float = 5.0,
     calibration_split: str = "val",
+    app_target: float = 0.01,
 ) -> dict:
     """Chọn bảng ngưỡng cho mọi cặp (smooth_window, target_fpr) và kiểm chứng trên test nếu có."""
     norm_vids = [v for v in cal_scores if cal_vclass[v].startswith(normal_class)]
@@ -240,12 +241,12 @@ def calibrate_thresholds(
                 )
             entries.append(item)
 
-    # Khuyến nghị mặc định cho TV4: smooth_window=3 (hoặc nhỏ nhất có sẵn), target_normal_fpr=0.05
+    # Khuyến nghị cho TV4: smooth_window=3 (hoặc nhỏ nhất có sẵn) và mục tiêu app_target (mặc định 1%).
+    # Ngưỡng hiệu chuẩn trên 80 video Normal của val bị "nới" khi sang test (val 1% -> test ~7-8% Normal FPR),
+    # nên chọn mục tiêu chặt; mục tiêu không có trong bảng -> lấy mục tiêu gần nhất.
     preferred_sw = 3 if 3 in smooth_windows else smooth_windows[0]
-    rec = next(
-        (e for e in entries if e["smooth_window"] == preferred_sw and abs(e["target_normal_fpr"] - 0.05) < 1e-9),
-        entries[0],
-    )
+    cands = [e for e in entries if e["smooth_window"] == preferred_sw] or entries
+    rec = min(cands, key=lambda e: abs(e["target_normal_fpr"] - app_target))
     return {
         "calibration_split": calibration_split,
         "normal_videos_used": len(norm_vids),
@@ -297,6 +298,8 @@ def main():
     ap.add_argument("--predictions", help="file .npz điểm test (chế độ phân tích chẩn đoán)")
     ap.add_argument("--tag", help="tên định danh model trong thresholds.json")
     ap.add_argument("--targets", nargs="+", type=float, default=list(DEFAULT_TARGETS))
+    ap.add_argument("--app_target", type=float, default=0.01,
+                    help="mục tiêu Normal FPR (trên tập hiệu chuẩn) dùng làm ngưỡng khuyến nghị cho app")
     ap.add_argument("--smooth_windows", nargs="+", type=int, default=[1, 3])
     ap.add_argument("--trigger_count", type=int, default=3)
     ap.add_argument("--low_margin", type=float, default=0.1)
@@ -321,7 +324,7 @@ def main():
             targets=args.targets, smooth_windows=args.smooth_windows,
             test_scores=scores, test_vclass=test_vclass, test_labels=test_labels,
             normal_class=normal_class, clip_stride=clip_stride, frame_step=frame_step,
-            trigger_count=args.trigger_count, low_margin=args.low_margin,
+            trigger_count=args.trigger_count, low_margin=args.low_margin, app_target=args.app_target,
             calibration_split="test_diagnostic",
         )
         report["source"] = str(pred_path.as_posix())
@@ -354,7 +357,7 @@ def main():
             targets=args.targets, smooth_windows=args.smooth_windows,
             test_scores=t_scores, test_vclass=t_vclass, test_labels=test_labels if has_test else None,
             normal_class=normal_class, clip_stride=clip_stride, frame_step=frame_step,
-            trigger_count=args.trigger_count, low_margin=args.low_margin,
+            trigger_count=args.trigger_count, low_margin=args.low_margin, app_target=args.app_target,
             calibration_split="val",
         )
         report["ckpt"] = str(args.ckpt)
