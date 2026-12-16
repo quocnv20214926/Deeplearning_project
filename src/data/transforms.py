@@ -1,10 +1,10 @@
-"""[Owner: TV1] Tiền xử lý dùng chung cho train, eval VÀ app (phải giống hệt nhau).
+"""[Owner: TV1] Preprocessing shared by train, eval AND the app (must be identical).
 
-Đầu vào: các frame uint8 (T, H, W, 3) theo thứ tự màu **RGB** (OpenCV đọc ra BGR -> cần
-`frame[..., ::-1]` trước). Đầu ra: tensor float32 (3, T, size, size) chuẩn hoá theo Kinetics.
+Input: uint8 frames (T, H, W, 3) in **RGB** order (OpenCV reads BGR -> apply
+`frame[..., ::-1]` first). Output: float32 tensor (3, T, size, size) normalised with Kinetics statistics.
 
-Mô hình học trên ảnh Kaggle 64x64, nên frame lớn hơn (video thật trong app) được thu nhỏ
-về 64x64 trước rồi mới phóng lên `size` — giống hệt đường đi của dữ liệu lúc train.
+The models are trained on 64x64 Kaggle images, so larger frames (real videos in the app) are first
+downscaled to 64x64 and then upscaled to `size` — exactly the same path as the training data.
 """
 import numpy as np
 import torch
@@ -17,8 +17,8 @@ KINETICS_STD = (0.22803, 0.22145, 0.216989)
 
 
 class ClipTransform:
-    """train=True: random resized crop (60–100% diện tích) + lật ngang p=0,5, áp dụng giống
-    nhau cho mọi frame trong clip (giữ tính liên tục của chuyển động)."""
+    """train=True: random resized crop (60–100% of the area) + horizontal flip p=0.5, applied identically
+    to every frame in the clip (keeps the motion consistent)."""
 
     def __init__(self, size=112, train=False, source_size=SOURCE_SIZE, crop_scale=(0.6, 1.0), flip_p=0.5):
         self.size, self.train, self.source_size = size, train, source_size

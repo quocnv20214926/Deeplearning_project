@@ -1,21 +1,21 @@
-"""[Owner: TV2] Ablation freeze cho M2 I3D-R50 (tuần 3–4): với mỗi biến thể chạy
-train (cls) -> evaluate -> benchmark  [+ với --mil: trích feature -> train_mil -> evaluate -> benchmark].
+"""[Owner: TV2] Freezing ablation for M2 I3D-R50 (weeks 3–4): for each variant run
+train (cls) -> evaluate -> benchmark  [+ with --mil: extract features -> train_mil -> evaluate -> benchmark].
 
     python scripts/run_ablation.py --config configs/m2_i3d.yaml --no_wandb
-    python scripts/run_ablation.py --config configs/m2_i3d.yaml --no_wandb --mil          # thêm chế độ MIL
+    python scripts/run_ablation.py --config configs/m2_i3d.yaml --no_wandb --mil          # add MIL mode
     python scripts/run_ablation.py --config configs/m2_i3d.yaml --variants full=train.freeze=none --mil
     python scripts/run_ablation.py --config configs/m2_i3d.yaml --extra_set train.batch_size=8 train.grad_accum=2
 
-Biến thể mặc định: full (train.freeze=none), partial (fine-tune vài block cuối), frozen (chỉ train head).
-Biến thể "ten=khoa1=gt1,khoa2=gt2". Tag = <model.name>_<ten>:
+Default variants: full (train.freeze=none), partial (fine-tune the last blocks), frozen (train the head only).
+Variants as "name=key1=v1,key2=v2". Tag = <model.name>_<name>:
     weights/<tag>_cls.pt, weights/<tag>_mil.pt, results/tables/<tag>_{cls,mil}.json
-Feature MIL của mỗi biến thể nằm riêng ở data/features/<tag>/<model.name>/ (extract_features đặt tên thư mục theo
-model.name nên nếu dùng chung sẽ lẫn feature giữa các biến thể).
-Chạy lại an toàn: bước đã có kết quả được bỏ qua; train bị ngắt (chỉ có *_cls_last.pt) tự --resume.
---retrain: train lại cls (và trích lại feature, train lại MIL) từ đầu.
-Lưu ý: train bị ngắt SAU khi đã có best.pt thì script coi là xong; hãy chạy tay `src.train --resume ...` rồi chạy lại.
-Kết quả MIL do train_mil.py chấm từ feature được lưu thành <tag>_mil_features.json, rồi evaluate.py chấm lại
-end-to-end (ghi đè <tag>_mil.json); hai AUC phải gần nhau, lệch nhiều là có lỗi.
+Each variant's MIL features live separately in data/features/<tag>/<model.name>/ (extract_features names the folder after
+model.name, so sharing one folder would mix features between variants).
+Safe to re-run: steps with existing results are skipped; interrupted training (only *_cls_last.pt) resumes with --resume.
+--retrain: retrain cls (and re-extract features, retrain MIL) from scratch.
+Note: if training was interrupted AFTER best.pt exists, the script treats it as done; run `src.train --resume ...` by hand and re-run.
+MIL results scored from features by train_mil.py are saved as <tag>_mil_features.json, then evaluate.py rescores
+end to end (overwriting <tag>_mil.json); the two AUCs must be close — a large gap indicates a bug.
 """
 import argparse
 import json
@@ -37,13 +37,13 @@ def parse_variants(specs):
     for s in specs:
         name, _, ovr = s.partition("=")
         if not name or not ovr:
-            raise ValueError(f"Biến thể phải có dạng ten=khoa=gt[,khoa=gt]: {s!r}")
+            raise ValueError(f"A variant must look like name=key=value[,key=value]: {s!r}")
         out.append((name, [o for o in ovr.split(",") if o]))
     return out
 
 
 def build_mil_commands(py, config, sets, tag, model, retrain=False, device=None, iterations=None):
-    """(lệnh trích feature, lệnh train_mil) cho một biến thể. Feature riêng theo tag."""
+    """(feature extraction command, train_mil command) for a variant. Features are separate per tag."""
     feats_root = f"data/features/{tag}"
     dev = ["--device", device] if device else []
     extract = [py, "-m", "src.extract_features", "--config", config, "--ckpt", f"weights/{tag}_cls.pt",
@@ -66,9 +66,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
     ap.add_argument("--variants", nargs="+", default=DEFAULT_VARIANTS)
-    ap.add_argument("--extra_set", nargs="*", default=[], help="override áp dụng cho mọi biến thể")
+    ap.add_argument("--extra_set", nargs="*", default=[], help="overrides applied to every variant")
     ap.add_argument("--epochs", type=int)
-    ap.add_argument("--mil", action="store_true", help="thêm chế độ MIL cho mỗi biến thể")
+    ap.add_argument("--mil", action="store_true", help="add MIL mode for each variant")
     ap.add_argument("--mil_iterations", type=int)
     ap.add_argument("--no_wandb", action="store_true")
     ap.add_argument("--device")
@@ -90,7 +90,7 @@ def main():
             if (tables / f"{tag}_{mode}_{prec}_bench.json").exists():
                 continue
             if run([py, "-m", "src.benchmark", *base, "--mode", mode, "--precision", prec, *dev]) and prec == "fp32":
-                sys.exit(f"Benchmark lỗi ở {tag}/{mode}")   # fp16 lỗi (không có GPU) thì bỏ qua
+                sys.exit(f"Benchmark failed for {tag}/{mode}")   # fp16 failure (no GPU) is skipped
 
     for name, ovr in parse_variants(args.variants):
         tag = f"{model}_{name}"
@@ -109,10 +109,10 @@ def main():
             if last.exists() and not args.retrain:
                 cmd += ["--resume", str(last)]
             if run(cmd):
-                sys.exit(f"Train lỗi ở {tag}")
+                sys.exit(f"Training failed for {tag}")
         if needs_eval(tables / f"{tag}_cls.json") and run(
                 [py, "-m", "src.evaluate", "--config", args.config, *sets, "--ckpt", str(best), "--tag", tag, *dev]):
-            sys.exit(f"Evaluate lỗi ở {tag}")
+            sys.exit(f"Evaluate failed for {tag}")
         bench(tag, "cls", ["--config", args.config, *sets, "--ckpt", str(best), "--tag", tag, *dev])
         # ---------------- mil ----------------
         if args.mil:
@@ -121,21 +121,21 @@ def main():
                 extract, train = build_mil_commands(py, args.config, sets, tag, model, args.retrain, args.device,
                                                     args.mil_iterations)
                 if run(extract):
-                    sys.exit(f"Trích feature lỗi ở {tag}")
+                    sys.exit(f"Feature extraction failed for {tag}")
                 if run(train):
-                    sys.exit(f"Train MIL lỗi ở {tag}")
+                    sys.exit(f"MIL training failed for {tag}")
             keep_feature_result(tables, tag)
             base = ["--config", args.config, *sets, "--ckpt", str(mil_ckpt), "--tag", tag, *dev]
             if needs_eval(tables / f"{tag}_mil.json") and run([py, "-m", "src.evaluate", *base, "--mode", "mil"]):
-                sys.exit(f"Evaluate MIL lỗi ở {tag}")
+                sys.exit(f"MIL evaluate failed for {tag}")
             fp, ep = tables / f"{tag}_mil_features.json", tables / f"{tag}_mil.json"
             if fp.exists() and ep.exists():
                 a, b = json.loads(fp.read_text())["frame_auc"], json.loads(ep.read_text())["frame_auc"]
-                print(f"MIL {tag}: AUC từ feature {a:.4f} vs end-to-end {b:.4f} (chênh {abs(a - b):.4f})")
+                print(f"MIL {tag}: AUC from features {a:.4f} vs end-to-end {b:.4f} (gap {abs(a - b):.4f})")
             bench(tag, "mil", ["--config", args.config, *sets, "--ckpt", str(mil_ckpt), "--tag", tag, *dev])
 
     rows = [r for r in collect_rows(tables) if r["model"] in tags and r["precision"] == "fp32"]
-    print("\n=== Kết quả ablation (fp32)")
+    print("\n=== Ablation results (fp32)")
     print(f"{'tag':<22}{'mode':>5}{'AUC':>8}{'FPR(Normal)':>13}{'params(M)':>11}{'VRAM(MB)':>10}{'FPS':>8}")
     f = lambda x, p=3: "-" if x is None else f"{x:.{p}f}"  # noqa: E731
     for r in rows:

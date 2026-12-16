@@ -7,7 +7,7 @@ from src.models.i3d import build_i3d  # noqa: E402
 
 
 def _model():
-    m, d = build_i3d(14, pretrained=False)   # không cần tải trọng số
+    m, d = build_i3d(14, pretrained=False)   # no weight download needed
     return m, d
 
 

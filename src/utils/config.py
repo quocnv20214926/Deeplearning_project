@@ -1,11 +1,11 @@
-"""[Owner: TV3] Đọc yaml có kế thừa `_base_` + ghi đè từ dòng lệnh / biến môi trường.
+"""[Owner: TV3] Read yaml with `_base_` inheritance + overrides from the command line / environment.
 
     cfg = load_config("configs/m3_swin3d.yaml", ["train.batch_size=8", "data.frames_root=/kaggle/input/x"])
 
-Biến môi trường CFG_OVERRIDES (các mục cách nhau bởi ";") được áp dụng cho MỌI lệnh đọc config
-(train, evaluate, benchmark, prepare_data...) -> tiện trên Kaggle/Colab, không phải sửa base.yaml:
+The CFG_OVERRIDES environment variable (entries separated by ";") applies to EVERY command that reads a config
+(train, evaluate, benchmark, prepare_data...) -> handy on Kaggle/Colab, no need to edit base.yaml:
     export CFG_OVERRIDES="data.frames_root=/kaggle/input/ucf-crime-dataset;train.num_workers=4"
-Thứ tự ưu tiên: yaml < CFG_OVERRIDES < overrides truyền vào (vd. --set).
+Priority: yaml < CFG_OVERRIDES < overrides passed in (e.g. --set).
 """
 import os
 from pathlib import Path
@@ -27,13 +27,13 @@ def _load_yaml(path):
 
 
 def apply_overrides(cfg, overrides):
-    """overrides: list["a.b.c=value"]; value được parse bằng yaml (số, bool, list...)."""
+    """overrides: list["a.b.c=value"]; value is parsed with yaml (numbers, bools, lists...)."""
     for item in overrides or []:
         item = item.strip()
         if not item:
             continue
         if "=" not in item:
-            raise ValueError(f"Override phải có dạng khoá=giá_trị, nhận được: {item!r}")
+            raise ValueError(f"Override must be key=value, got: {item!r}")
         key, value = item.split("=", 1)
         node = cfg
         *parents, leaf = key.strip().split(".")
@@ -45,7 +45,7 @@ def apply_overrides(cfg, overrides):
 
 def _parse(value):
     v = yaml.safe_load(value)
-    if isinstance(v, str):  # yaml 1.1 coi "5e-5" là chuỗi
+    if isinstance(v, str):  # yaml 1.1 treats "5e-5" as a string
         try:
             return float(v)
         except ValueError:

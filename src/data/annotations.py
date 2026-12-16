@@ -1,6 +1,6 @@
-"""[Owner: TV1] Đọc nhãn thời gian test UCF-Crime -> nhãn 0/1 cho từng frame.
+"""[Owner: TV1] Read the UCF-Crime test temporal annotations -> 0/1 label per frame.
 
-Định dạng mỗi dòng: <video>.mp4  <Class>  s1 e1 s2 e2   (-1 nếu không có đoạn thứ 2)
+Line format: <video>.mp4  <Class>  s1 e1 s2 e2   (-1 when there is no second segment)
 """
 from pathlib import Path
 import numpy as np
@@ -19,7 +19,7 @@ def load_temporal_annotations(path):
 
 
 def frame_labels(video, num_frames, ann, frame_step=10):
-    """Nhãn cho các ảnh đã lấy mẫu: ảnh k <-> frame gốc k*frame_step."""
+    """Labels for the sampled images: image k <-> original frame k*frame_step."""
     idx = np.arange(num_frames) * frame_step
     y = np.zeros(num_frames, dtype=np.int64)
     for s, e in ann.get(video, []):

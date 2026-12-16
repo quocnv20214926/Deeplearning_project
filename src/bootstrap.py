@@ -1,10 +1,10 @@
-"""[Owner: TV2] Khoảng tin cậy bootstrap THEO VIDEO cho frame AUC + so sánh cặp giữa các model.
-Mỗi lần lấy lại mẫu: chọn ngẫu nhiên (có hoàn lại) toàn bộ video test, tính AUC gộp trên các frame của chúng.
-So sánh cặp: dùng CÙNG các mẫu lấy lại cho mọi model -> khác biệt AUC có khoảng tin cậy và p-value
-(hai phía: 2 x tỉ lệ mẫu mà khác biệt ngược dấu / bằng 0).
+"""[Owner: TV2] VIDEO-level bootstrap confidence intervals for frame AUC + paired comparison between models.
+Each resample: draw all test videos at random (with replacement) and compute the pooled AUC over their frames.
+Paired comparison: the SAME resamples are used for every model -> AUC differences get confidence intervals and p-values
+(two-sided: 2 x the share of resamples where the difference has the opposite sign / is zero).
 
     python -m src.bootstrap --names r2plus1d_18_cls i3d_r50_full_cls swin3d_t_cls --ref r2plus1d_18_cls
-Đọc results/predictions/<name>.npz (khoá = tên video; do evaluate.py ghi) và nhãn test_frame_labels.npz.
+Reads results/predictions/<name>.npz (keys = video names; written by evaluate.py) and the test_frame_labels.npz labels.
 Ghi results/tables/bootstrap.csv.
 """
 import argparse
@@ -44,7 +44,7 @@ def paired_p(diffs):
 
 
 def bootstrap_report(scores_by_name, labels, n_boot=1000, seed=42, ref=None):
-    """scores_by_name: {name: {video: điểm frame}}; labels: {video: nhãn frame}. Trả list dòng kết quả."""
+    """scores_by_name: {name: {video: frame scores}}; labels: {video: frame labels}. Returns a list of result rows."""
     vids = sorted(labels)
     ys = [np.asarray(labels[v]).astype(int) for v in vids]
     idx = resample_indices(len(vids), n_boot, seed)
@@ -52,7 +52,7 @@ def bootstrap_report(scores_by_name, labels, n_boot=1000, seed=42, ref=None):
     for name, sc in scores_by_name.items():
         for v, y in zip(vids, ys):
             if v not in sc or len(sc[v]) != len(y):
-                raise ValueError(f"{name}: thiếu/lệch độ dài video {v}")
+                raise ValueError(f"{name}: missing video or length mismatch for {v}")
         ss = [np.asarray(sc[v], float) for v in vids]
         point[name] = float(roc_auc_score(np.concatenate(ys), np.concatenate(ss)))
         boots[name] = boot_auc(ys, ss, idx)
@@ -72,8 +72,8 @@ def bootstrap_report(scores_by_name, labels, n_boot=1000, seed=42, ref=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--names", nargs="+", required=True, help="tên file trong results/predictions (không .npz)")
-    ap.add_argument("--ref", help="model tham chiếu cho so sánh cặp")
+    ap.add_argument("--names", nargs="+", required=True, help="file names in results/predictions (without .npz)")
+    ap.add_argument("--ref", help="reference model for the paired comparison")
     ap.add_argument("--labels", default="data/processed/splits/test_frame_labels.npz")
     ap.add_argument("--pred_dir", default="results/predictions")
     ap.add_argument("--n_boot", type=int, default=1000)
@@ -81,7 +81,7 @@ def main():
     ap.add_argument("--out", default="results/tables/bootstrap.csv")
     args = ap.parse_args()
     if args.ref and args.ref not in args.names:
-        ap.error("--ref phải nằm trong --names")
+        ap.error("--ref must be one of --names")
 
     labels = load_npz(args.labels)
     scores = {n: load_npz(Path(args.pred_dir) / f"{n}.npz") for n in args.names}

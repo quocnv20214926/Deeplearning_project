@@ -1,6 +1,6 @@
 """[Owner: TV3] M3: Video Swin-T pretrained Kinetics-400 (Liu et al., CVPR 2022), torchvision `swin3d_t`.
 
-Clip 16x112x112 -> patch 2x4x4 -> lưới token 8x28x28 -> 4 stage (cửa sổ 8x7x7) -> feature 768-d.
+Clip 16x112x112 -> 2x4x4 patches -> 8x28x28 token grid -> 4 stages (8x7x7 windows) -> 768-d features.
 """
 import torch
 import torch.nn as nn
@@ -16,12 +16,12 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 class Swin3DBackbone(nn.Module):
     """(B, 3, T, H, W) -> feature (B, 768).
 
-    - Clip vào chuẩn hoá Kinetics (transforms.py, dùng chung cả nhóm) nhưng trọng số Swin3D K400 của
-      torchvision được train với chuẩn hoá ImageNet -> đổi chuẩn hoá bên trong (giống MobileNet-GRU của TV1).
-    - set_freeze("none" | "partial" | "backbone"): "partial" đóng băng patch embedding + stage 1–2,
-      chỉ fine-tune stage 3–4 (stage 3 chiếm phần lớn tham số).
-    - set_grad_checkpointing(True): tính lại activation từng Swin block khi backward -> giảm VRAM
-      đáng kể, đổi lại chậm hơn ~30%.
+    - Input clips are Kinetics-normalised (transforms.py, shared by the team) but the torchvision Swin3D K400
+        weights were trained with ImageNet normalisation -> converted internally (like TV1's MobileNet-GRU).
+    - set_freeze("none" | "partial" | "backbone"): "partial" freezes the patch embedding + stages 1–2,
+        fine-tuning only stages 3–4 (stage 3 holds most of the parameters).
+    - set_grad_checkpointing(True): recompute each Swin block's activations in backward -> much lower
+        VRAM, at the cost of ~30% slower training.
     """
 
     feat_dim = 768

@@ -1,11 +1,11 @@
-"""[Owner: TV1] Các bước chuẩn bị dữ liệu, gọi từ scripts/prepare_data.py.
+"""[Owner: TV1] Data preparation steps, called from scripts/prepare_data.py.
 
-annotations -> index -> pack -> splits. Mỗi bước đọc đầu ra của bước trước, ghi ra data/processed/:
-    frames_index.csv      mỗi frame một dòng (split, label, class_id, video, frame_idx, pos, path)
-    videos.csv            mỗi video một dòng (n_frames, frame đầu/cuối, số frame thiếu, subset)
-    frames/<Train|Test>/<video>.npy    uint8 (N, 64, 64, 3) — tuỳ chọn, ~16 GB
-    splits/{train,val,test}.txt        "<video> <class> <n_frames>" mỗi dòng
-    test_frame_labels.npz              {video: nhãn 0/1 cho từng ảnh test}
+annotations -> index -> pack -> splits. Each step reads the previous step's output and writes to data/processed/:
+    frames_index.csv      one row per frame (split, label, class_id, video, frame_idx, pos, path)
+    videos.csv            one row per video (n_frames, first/last frame, missing frames, subset)
+    frames/<Train|Test>/<video>.npy    uint8 (N, 64, 64, 3) — optional, ~16 GB
+    splits/{train,val,test}.txt        one "<video> <class> <n_frames>" per line
+    test_frame_labels.npz              {video: 0/1 label per test image}
 """
 import io
 import urllib.request
@@ -26,7 +26,7 @@ ANNOTATION_URL = ("https://raw.githubusercontent.com/WaqasSultani/AnomalyDetecti
 
 
 def step_annotations(cfg):
-    """Tải file nhãn thời gian của tác giả (Sultani et al.) nếu chưa có."""
+    """Download the authors' temporal annotation file (Sultani et al.) if missing."""
     path = data_paths(cfg)["temporal_ann"]
     if not path.exists():
         print(f"downloading temporal annotations -> {path}")
@@ -45,12 +45,12 @@ def step_index(cfg, raw, force=False):
         frames = pd.read_csv(p["frame_index"])
         n_png = len(source.names())
         if len(frames) != n_png:
-            raise RuntimeError(f"{p['frame_index']} có {len(frames)} dòng nhưng dữ liệu có {n_png} ảnh; chạy lại với --force-index")
+            raise RuntimeError(f"{p['frame_index']} has {len(frames)} rows but the data has {n_png} images; re-run with --force-index")
         print(f"frame index up to date ({len(frames):,} frames)")
     else:
         frames, skipped = build_frame_index(source)
         if skipped:
-            print(f"WARNING: {len(skipped)} file png sai mẫu tên, vd {skipped[:3]}")
+            print(f"WARNING: {len(skipped)} png files with an unexpected name, e.g. {skipped[:3]}")
         p["processed"].mkdir(parents=True, exist_ok=True)
         frames.to_csv(p["frame_index"], index=False)
 
@@ -59,17 +59,17 @@ def step_index(cfg, raw, force=False):
     videos = g.agg(n_frames="count", first_frame="min", last_frame="max").reset_index()
     videos["n_missing"] = (videos["last_frame"] - videos["first_frame"]) // step + 1 - videos["n_frames"]
     old = pd.read_csv(p["videos"]) if p["videos"].exists() else None
-    if old is not None and "subset" in old:  # giữ split đã có
+    if old is not None and "subset" in old:  # keep the existing split
         videos = videos.merge(old[["split", "video", "subset"]], on=["split", "video"], how="left")
     videos.to_csv(p["videos"], index=False)
 
-    # nhãn khung hình dùng ánh xạ ảnh k <-> frame gốc k*frame_step, nên frame phải bắt đầu từ 0 và liên tục
+    # frame labels map image k <-> original frame k*frame_step, so frames must start at 0 and be contiguous
     bad = videos[(videos["n_missing"] != 0) | (videos["first_frame"] != 0)]
     dup = videos[videos.duplicated("video", keep=False)]
     print(f"{len(frames):,} frames, {len(videos):,} videos "
           f"(Train {int((videos['split'] == 'Train').sum())}, Test {int((videos['split'] == 'Test').sum())})")
     if len(bad) or len(dup):
-        raise RuntimeError(f"{len(bad)} video thiếu frame / không bắt đầu từ 0, {len(dup)} tên video trùng")
+        raise RuntimeError(f"{len(bad)} videos with missing frames / not starting at 0, {len(dup)} duplicate video names")
     return videos
 
 
@@ -86,17 +86,17 @@ def _pack_video(source, split, video, paths, out_dir, size):
                 img = img.resize((size, size), Image.BILINEAR)
             frames[i] = np.asarray(img)
         except Exception:
-            n_bad += 1  # ảnh lỗi: lặp lại frame trước để giữ đúng vị trí
+            n_bad += 1  # broken image: repeat the previous frame to keep positions aligned
             if i > 0:
                 frames[i] = frames[i - 1]
     tmp = out.with_suffix(".tmp.npy")
     np.save(tmp, frames)
-    tmp.replace(out)  # ghi nguyên tử: bị ngắt giữa chừng cũng không để lại file hỏng
+    tmp.replace(out)  # atomic write: an interrupted run never leaves a broken file
     return video, n_bad
 
 
 def step_pack(cfg, raw, workers=8, size=64):
-    """Đóng gói mỗi video thành một file .npy (đọc 1 clip = 1 lát cắt thay vì 16 file PNG)."""
+    """Pack each video into one .npy file (reading a clip = one slice instead of 16 PNG files)."""
     p = data_paths(cfg)
     source = FrameSource(raw)
     index = pd.read_csv(p["frame_index"])
@@ -116,11 +116,11 @@ def step_pack(cfg, raw, workers=8, size=64):
     print(f"packed {len(jobs):,} videos into {p['packed_dir']}; unreadable frames: {sum(bad.values())}; "
           f"length mismatches: {len(wrong)}")
     if bad or wrong:
-        raise RuntimeError(f"ảnh lỗi: {bad}; sai số frame: {wrong[:5]}")
+        raise RuntimeError(f"broken images: {bad}; frame-count mismatches: {wrong[:5]}")
 
 
 def assign_subsets(videos, val_ratio, seed):
-    """Tách val_ratio số video Train của MỖI lớp làm val (theo video -> không rò rỉ frame)."""
+    """Hold out val_ratio of the Train videos of EACH class as val (by video -> no frame leakage)."""
     rng = np.random.default_rng(seed)
     videos["subset"] = np.where(videos["split"] == "Test", "test", "train")
     for _, g in videos[videos["split"] == "Train"].groupby("label"):
@@ -150,10 +150,10 @@ def step_splits(cfg):
     missing = sorted(set(test["video"]) - ann.keys())
     unused = sorted(ann.keys() - set(test["video"]))
     y = np.concatenate(list(labels.values()))
-    print(f"test: {len(test)} videos, {len(test) - len(missing)} có nhãn thời gian; "
-          f"{y.sum():,}/{len(y):,} frame bất thường ({100 * y.mean():.2f}%)")
+    print(f"test: {len(test)} videos, {len(test) - len(missing)} with temporal labels; "
+                f"{y.sum():,}/{len(y):,} anomalous frames ({100 * y.mean():.2f}%)")
     if missing or unused:
-        raise RuntimeError(f"video test không có nhãn: {missing[:5]}; nhãn không khớp video: {unused[:5]}")
+        raise RuntimeError(f"test videos without labels: {missing[:5]}; labels without a video: {unused[:5]}")
     for subset in ["train", "val", "test"]:
         sub = videos[videos["subset"] == subset]
         stride, normal_stride, max_clips = split_clip_params(cfg, subset)

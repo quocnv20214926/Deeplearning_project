@@ -1,13 +1,13 @@
-"""[Owner: TV2] Benchmark: params, kích thước file, VRAM đỉnh, RAM, latency mean/p95, FPS.
-Quy ước đo: batch=1, 1 clip (3 x clip_len x input_size x input_size), warm-up rồi đo `iters` lần.
-Mỗi cấu hình nên chạy trong 1 process riêng (để RAM/VRAM không bị nhiễm từ lần chạy trước).
+"""[Owner: TV2] Benchmark: params, file size, peak VRAM, RAM, latency mean/p95, FPS.
+Measurement convention: batch=1, 1 clip (3 x clip_len x input_size x input_size), warm-up then `iters` timed runs.
+Each configuration should run in its own process (so RAM/VRAM are not polluted by a previous run).
 
-    python -m src.benchmark --config configs/m1_r2plus1d.yaml --precision fp32          # không cần ckpt
+    python -m src.benchmark --config configs/m1_r2plus1d.yaml --precision fp32          # no ckpt needed
     python -m src.benchmark --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_cls.pt --precision fp32
     python -m src.benchmark --config ... --mode cls --precision fp16 --device cuda
     python -m src.benchmark --config ... --mode cls --precision onnx --onnx weights/r2plus1d_18_cls.onnx
 
-FPS = clip_len x clips/giây (số frame của clip được xử lý mỗi giây, trong không gian frame đã lấy mẫu).
+FPS = clip_len x clips/second (clip frames processed per second, in the sampled-frame space).
 """
 import argparse
 import json
@@ -33,8 +33,8 @@ def summarize_latencies(times_ms, clip_len=16):
 
 
 def bench_json_name(tag, mode, precision, device):
-    """GPU: <tag>_<mode>_<precision>_bench.json (tên cũ, giữ tương thích);
-    CPU thêm hậu tố _cpu để không ghi đè kết quả GPU."""
+    """GPU: <tag>_<mode>_<precision>_bench.json (old name, kept for compatibility);
+    CPU adds a _cpu suffix so it does not overwrite the GPU result."""
     gpu = "cuda" in str(device).lower()
     return f"{tag}_{mode}_{precision}{'' if gpu else '_cpu'}_bench.json"
 
@@ -88,10 +88,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
-    ap.add_argument("--ckpt", help="tuỳ chọn: tốc độ/VRAM không phụ thuộc trọng số; có ckpt thì báo thêm kích thước file")
+    ap.add_argument("--ckpt", help="optional: speed/VRAM do not depend on the weights; with a ckpt the file size is also reported")
     ap.add_argument("--mode", choices=["cls", "mil"], default="cls")
     ap.add_argument("--precision", choices=["fp32", "fp16", "onnx"], default="fp32")
-    ap.add_argument("--onnx", help="đường dẫn .onnx khi --precision onnx")
+    ap.add_argument("--onnx", help="path to the .onnx file with --precision onnx")
     ap.add_argument("--device")
     ap.add_argument("--warmup", type=int, default=20)
     ap.add_argument("--iters", type=int, default=100)
@@ -108,7 +108,7 @@ def main():
 
     if args.precision == "onnx":
         if not args.onnx:
-            ap.error("--onnx là bắt buộc khi --precision onnx")
+            ap.error("--onnx is required with --precision onnx")
         device = args.device or "cpu"
         times, provider = bench_onnx(args.onnx, shape, args.warmup, args.iters, device)
         rec.update({"device": provider, "file_mb": Path(args.onnx).stat().st_size / 2**20,
@@ -120,10 +120,10 @@ def main():
 
         device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
         if args.precision == "fp16" and device == "cpu":
-            raise SystemExit("fp16 cần GPU (--device cuda)")
+            raise SystemExit("fp16 requires a GPU (--device cuda)")
         if args.ckpt:
             model = load_model(cfg, args.mode, args.ckpt, device)
-        else:  # tốc độ/VRAM không phụ thuộc giá trị trọng số
+        else:  # speed/VRAM do not depend on the weight values
             model = build_video_model(cfg, args.mode, pretrained=False)[0].to(device).eval()
         x = torch.randn(*shape, device=device)
         if args.precision == "fp16":

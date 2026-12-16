@@ -1,9 +1,9 @@
-"""[Owner: TV1] Đọc ảnh Kaggle từ file zip hoặc thư mục đã giải nén, và kho frame theo video.
+"""[Owner: TV1] Read Kaggle images from the zip file or an extracted folder, and a per-video frame store.
 
-- FrameSource: đọc file PNG theo đường dẫn bên trong zip/thư mục (không cần giải nén 1,38 triệu file).
-- build_frame_index: bảng mỗi frame một dòng (split, label, class_id, video, frame_idx, pos, path).
-- VideoStore: lấy frame của video theo vị trí -> uint8 (n, H, W, 3); đọc file .npy đã đóng gói
-  (nhanh, cần ~16 GB) hoặc giải mã PNG trực tiếp (không tốn thêm dung lượng, dùng trên Kaggle).
+- FrameSource: read PNG files by their path inside the zip/folder (no need to extract 1.38 million files).
+- build_frame_index: one row per frame (split, label, class_id, video, frame_idx, pos, path).
+- VideoStore: get a video's frames by position -> uint8 (n, H, W, 3); reads packed .npy files
+    (fast, needs ~16 GB) or decodes PNGs directly (no extra disk space, used on Kaggle).
 """
 import io
 import re
@@ -18,15 +18,15 @@ from PIL import Image
 
 from .constants import CLASS_TO_ID
 
-# vd: Train/Abuse/Abuse001_x264_120.png -> video "Abuse001_x264", frame gốc 120
+# e.g. Train/Abuse/Abuse001_x264_120.png -> video "Abuse001_x264", original frame 120
 _FRAME_RE = re.compile(r"(?P<split>Train|Test)/(?P<label>[^/]+)/(?P<video>[^/]+)_(?P<frame_idx>\d+)\.png$")
-# mở zip phải đọc ~1,4 triệu mục (~20 s, ~0,7 GB RAM): các luồng dùng chung một handle
+# opening the zip reads ~1.4 million entries (~20 s, ~0.7 GB RAM): threads share one handle
 _ZIP_LOCK = threading.Lock()
 
 
 class FrameSource:
-    """Đọc file từ zip hoặc thư mục. Zip được mở lazy và không bị pickle, nên đối tượng
-    gửi được sang các worker của DataLoader (mỗi worker tự mở handle riêng)."""
+    """Read files from a zip or a folder. The zip is opened lazily and is not pickled, so the object
+    can be sent to DataLoader workers (each worker opens its own handle)."""
 
     def __init__(self, root):
         self.root = Path(root)
@@ -50,7 +50,7 @@ class FrameSource:
 
     def read(self, name):
         if self.is_zip:
-            return self._open_zip().read(name)  # zipfile kiểm tra CRC-32 khi đọc hết file
+            return self._open_zip().read(name)  # zipfile checks the CRC-32 when the whole file is read
         return (self.root / name).read_bytes()
 
     def read_image(self, name):
@@ -58,10 +58,10 @@ class FrameSource:
 
 
 def build_frame_index(source):
-    """Mỗi frame một dòng. `frame_idx` là số thứ tự frame trong video gốc (bội số của 10);
-    `pos` là vị trí của frame trong video sau khi sắp xếp (= hàng trong file .npy).
+    """One row per frame. `frame_idx` is the frame number in the original video (a multiple of 10);
+    `pos` is the frame position in the video after sorting (= row in the .npy file).
 
-    Sắp xếp theo frame_idx dạng SỐ: trong zip thứ tự là _0, _10, _100, _1000... (theo chuỗi).
+    Sort by frame_idx NUMERICALLY: in the zip the order is _0, _10, _100, _1000... (as strings).
     """
     rows, skipped = [], []
     for name in source.names():
@@ -83,10 +83,10 @@ def _open_packed(path):
 
 
 class VideoStore:
-    """Frame của một video theo vị trí, dạng uint8 (n, H, W, 3) RGB.
+    """A video's frames by position, as uint8 (n, H, W, 3) RGB.
 
-    Mặc định đọc `packed_dir/<Train|Test>/<video>.npy` (memory-map: chỉ đọc đúng các frame cần).
-    Truyền `raw` (zip/thư mục Kaggle) và `frame_index` thì giải mã PNG trực tiếp.
+    By default reads `packed_dir/<Train|Test>/<video>.npy` (memory-mapped: only the needed frames are read).
+    Pass `raw` (Kaggle zip/folder) and `frame_index` to decode PNGs directly.
     """
 
     def __init__(self, packed_dir=None, raw=None, frame_index=None):
@@ -100,7 +100,7 @@ class VideoStore:
                 g = g.sort_values("pos")
                 first = g.iloc[0]
                 prefix = first["path"][: -len(f"{video}_{first['frame_idx']}.png")]
-                # bản ghi gọn cho mỗi video: tiền tố đường dẫn + số frame (int32)
+                # compact record per video: path prefix + frame numbers (int32)
                 self._videos[(split, video)] = (prefix, g["frame_idx"].to_numpy(np.int32))
 
     def _packed(self, split, video):
