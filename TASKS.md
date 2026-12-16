@@ -119,13 +119,13 @@
 - [x] `app/streamlit_app.py` v1: video upload, score chart, basic alerts
 
 **Week 5 — Deployment**
-- [ ] `src/export_onnx.py`: FP32/FP16 ONNX + INT8 quantisation for M1/M4; check the output error (< 1e-3)
-- [ ] `app/alerts.py`: smoothing, hysteresis, save event snapshots/clips, SQLite log, Telegram (optional)
-- [ ] App v2: webcam/RTSP, GPU/CPU model selection, threshold control
+- [x] `src/export_onnx.py`: FP32/FP16 ONNX + INT8 quantisation for M1/M4; check the output error (< 1e-3)
+- [x] `app/alerts.py`: smoothing, hysteresis, save event snapshots/clips, SQLite log, Telegram (optional)
+- [x] App v2: webcam/RTSP, GPU/CPU model selection, threshold control
 
 **Week 6**
-- [ ] Measure **alert delay** and **false alarms per hour** on long Normal videos
-- [ ] `Dockerfile`, README on running the app; integrate the final model
+- [x] Measure **alert delay** and **false alarms per hour** on long Normal videos
+- [x] `Dockerfile`, README on running the app; integrate the final model
 
 **Week 7 — Report:** sections *System design & deployment*, *Model M4*; **record the 3–5 minute demo video**; demo slides
 
