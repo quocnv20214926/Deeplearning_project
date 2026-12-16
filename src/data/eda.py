@@ -1,10 +1,10 @@
-"""[Owner: TV1] Phân tích khám phá dữ liệu (EDA): bảng thống kê + hình (nhãn tiếng Anh, dùng cho báo cáo).
+"""[Owner: TV1] Exploratory data analysis (EDA): statistics tables + figures (English labels, for the report).
 
     from src.data.eda import run_all
     run_all(cfg)            # -> results/figures/eda/*.png, results/tables/eda/*.csv + stats.md
 
-Dùng trong notebooks/01_eda.ipynb. Cần đã chạy scripts/prepare_data.py (bước index + splits);
-đo nhiễu (`noise_stats`) cần frame đã đóng gói (.npy).
+Used in notebooks/01_eda.ipynb. Requires scripts/prepare_data.py to have run (index + splits steps);
+the noise measurement (`noise_stats`) requires packed frames (.npy).
 """
 import json
 
@@ -25,7 +25,7 @@ FIG_DIR = ROOT / "results" / "figures" / "eda"
 TAB_DIR = ROOT / "results" / "tables" / "eda"
 SUBSETS = {"train": "Train", "val": "Validation", "test": "Test"}
 COLORS = {"train": "#4C72B0", "val": "#DD8452", "test": "#55A868"}
-FPS = 30  # video gốc
+FPS = 30  # original videos
 
 plt.rcParams.update({
     "font.family": ["Times New Roman", "DejaVu Serif"],
@@ -48,9 +48,9 @@ def load_test_labels(cfg):
         return {k: z[k] for k in z.files}
 
 
-# ----------------------------------------------------------------------------- bảng
+# ----------------------------------------------------------------------------- tables
 def class_table(videos):
-    """Số video và số frame theo lớp × subset."""
+    """Number of videos and frames per class x subset."""
     t = videos.pivot_table(index="label", columns="subset", values="n_frames", aggfunc=["count", "sum"], fill_value=0)
     t.columns = [f"{'videos' if a == 'count' else 'frames'}_{s}" for a, s in t.columns]
     t = t.reindex(CLASSES)[[f"{k}_{s}" for k in ("videos", "frames") for s in SUBSETS]]
@@ -90,7 +90,7 @@ def clip_table(cfg, videos):
 
 
 def pixel_stats(videos, store, n_videos=200, seed=0):
-    """Trung bình / độ lệch chuẩn theo kênh RGB (thang [0, 1]) trên mẫu video huấn luyện."""
+    """Per-channel RGB mean / std (scale [0, 1]) over a sample of training videos."""
     train = videos[videos["subset"] == "train"]
     sample = train.sample(min(n_videos, len(train)), random_state=seed)
     total, total_sq, n = np.zeros(3), np.zeros(3), 0
@@ -115,8 +115,8 @@ def _noise_flags(frames):
 
 
 def noise_stats(cfg, videos, chunk=8192):
-    """Tỉ lệ frame gần đen (độ sáng TB < 10), frame trống (std < 6) và video có viền đen
-    (đa số frame không trống có 4 hàng trên+dưới hoặc 4 cột trái+phải tối). Cần file .npy."""
+    """Share of near-black frames (mean brightness < 10), blank frames (std < 6) and videos with black borders
+    (most non-blank frames have 4 dark rows top+bottom or 4 dark columns left+right). Requires .npy files."""
     packed = data_paths(cfg)["packed_dir"]
     rows = []
     for v in tqdm(videos.itertuples(), total=len(videos), desc="noise scan"):
@@ -138,7 +138,7 @@ def noise_stats(cfg, videos, chunk=8192):
     return t.round(2)
 
 
-# ----------------------------------------------------------------------------- hình
+# ----------------------------------------------------------------------------- figures
 def fig_class_distribution(videos, out):
     fig, axes = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True)
     x, width = np.arange(len(CLASSES)), 0.27
@@ -173,7 +173,7 @@ def fig_duration(videos, out):
 
 
 def fig_sample_frames(videos, store, out, n_frames=5):
-    """Một video huấn luyện mỗi lớp, n_frames frame trải đều theo thời gian; 2 cột lớp."""
+    """One training video per class, n_frames frames spread evenly over time; 2 class columns."""
     train = videos[videos["subset"] == "train"]
     half = (len(CLASSES) + 1) // 2
     fig, axes = plt.subplots(half, 2 * n_frames + 1, figsize=(12.5, 0.95 * half * 1.15),
@@ -203,7 +203,7 @@ def fig_sample_frames(videos, store, out, n_frames=5):
 
 
 def fig_label_example(cfg, videos, store, out, video="Arrest001_x264"):
-    """Nhãn mức khung hình và cách chia clip kiểm thử trên một video."""
+    """Frame-level labels and the test clip layout on one video."""
     step, clip_len = cfg["data"]["frame_step"], cfg["data"]["clip_len"]
     v = videos[videos["video"] == video].iloc[0]
     (start, end), *_ = load_temporal_annotations(data_paths(cfg)["temporal_ann"])[video]
@@ -252,7 +252,7 @@ def _arrow(ax, a, b):
 
 
 def fig_pipeline(videos, out):
-    """Sơ đồ quy trình tiền xử lý (scripts/prepare_data.py)."""
+    """Diagram of the preprocessing pipeline (scripts/prepare_data.py)."""
     n_frames, n_test = int(videos["n_frames"].sum()), int((videos["subset"] == "test").sum())
     fig, ax = plt.subplots(figsize=(10, 4.6))
     ax.set_xlim(0, 16)
@@ -277,7 +277,7 @@ def fig_pipeline(videos, out):
     plt.close(fig)
 
 
-# ----------------------------------------------------------------------------- tất cả
+# ----------------------------------------------------------------------------- all
 def run_all(cfg, noise=True):
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     TAB_DIR.mkdir(parents=True, exist_ok=True)
@@ -291,7 +291,7 @@ def run_all(cfg, noise=True):
     }
     if noise and any(data_paths(cfg)["packed_dir"].glob("*/*.npy")):
         tables["noise"] = noise_stats(cfg, videos)
-    elif (TAB_DIR / "noise.csv").exists():  # dùng lại kết quả đo nhiễu lần trước (đo mất ~5 phút)
+    elif (TAB_DIR / "noise.csv").exists():  # reuse the previous noise measurement (takes ~5 minutes)
         tables["noise"] = pd.read_csv(TAB_DIR / "noise.csv", index_col=0)
     for name, t in tables.items():
         t.to_csv(TAB_DIR / f"{name}.csv")
@@ -314,7 +314,7 @@ def run_all(cfg, noise=True):
     for name, t in tables.items():
         try:
             md.append(f"## {name}\n\n{t.to_markdown()}\n")
-        except ImportError:  # tabulate chưa cài
+        except ImportError:  # tabulate not installed
             md.append(f"## {name}\n\n```\n{t.to_string()}\n```\n")
     (TAB_DIR / "stats.md").write_text("\n".join(md), encoding="utf-8")
     return summary, tables

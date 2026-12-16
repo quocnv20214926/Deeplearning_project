@@ -1,7 +1,7 @@
-"""[Owner: TV4] Bộ đệm trượt + chạy model realtime.
-- Lấy 1/10 frame (khớp frame_step lúc train), resize theo transforms.build_eval_transform (TV1).
-- Đủ clip_len frame -> chạy model (ONNX Runtime/PyTorch FP16) -> (score bất thường, lớp top-1).
-- Làm mượt score (moving average).
+"""[Owner: TV4] Sliding buffer + real-time model inference.
+- Take 1/10 frames (matches frame_step at training), resize with transforms.build_eval_transform (TV1).
+- Once clip_len frames are buffered -> run the model (ONNX Runtime/PyTorch FP16) -> (anomaly score, top-1 class).
+- Smooth the score (moving average).
 
 Sliding-window video inference and CSV export.
 

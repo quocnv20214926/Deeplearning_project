@@ -1,16 +1,16 @@
-"""[Owner: TV1] Dataset clip cho chế độ phân loại (cls) + các tiện ích dùng chung về đường dẫn và clip.
+"""[Owner: TV1] Clip dataset for classification mode (cls) + shared path and clip utilities.
 
     ds = UCFCrimeClips(cfg, "train", build_train_transform(cfg))
     clip, class_id, binary = ds[0]          # clip: (3, T, H, W) float32
     loader = DataLoader(ds, batch_size=16, sampler=make_balanced_sampler(ds), num_workers=4)
 
-Cách sinh clip (cấu hình trong `configs/base.yaml`, mục `data`):
-- train/val: cửa sổ `clip_len` frame, bước `clip_stride` với video bất thường và `normal_clip_stride`
-  với video Normal; tối đa `max_clips_per_video` clip/video, chọn đều theo thời gian (vài video
-  Normal dài tới 9 giờ). Nhãn clip = nhãn video (nhãn yếu).
-- test: bước `test_clip_stride` (mặc định = clip_len), không giới hạn số clip -> phủ mọi frame.
-- Luôn có một clip căn theo cuối video; video ngắn hơn clip_len được lặp frame cuối.
-`ds.items[i] = (video, start, class_id)` cho biết clip i lấy từ đâu (để ghép điểm về từng frame).
+How clips are generated (configured in `configs/base.yaml`, section `data`):
+- train/val: windows of `clip_len` frames, step `clip_stride` for anomalous videos and `normal_clip_stride`
+    for Normal videos; at most `max_clips_per_video` clips/video, spread evenly over time (some
+    Normal videos are up to 9 hours long). Clip label = video label (weak label).
+- test: step `test_clip_stride` (default = clip_len), no clip limit -> covers every frame.
+- There is always one clip aligned to the end of the video; videos shorter than clip_len repeat the last frame.
+`ds.items[i] = (video, start, class_id)` tells where clip i comes from (to map scores back to frames).
 """
 from pathlib import Path
 
@@ -22,7 +22,7 @@ from .constants import CLASS_TO_ID, NORMAL
 from .source import VideoStore
 
 ROOT = Path(__file__).resolve().parents[2]
-FOLDER = {"train": "Train", "val": "Train", "test": "Test"}  # thư mục Kaggle chứa mỗi split
+FOLDER = {"train": "Train", "val": "Train", "test": "Test"}  # Kaggle folder holding each split
 
 
 def resolve(path):
@@ -42,19 +42,19 @@ def data_paths(cfg):
         "packed_dir": resolve(d.get("packed_dir", processed / "frames")),
         "frame_index": processed / "frames_index.csv",
         "videos": processed / "videos.csv",
-        "test_labels": split_dir / "test_frame_labels.npz",  # src/evaluate.py (TV2) đọc ở đây
+        "test_labels": split_dir / "test_frame_labels.npz",  # read here by src/evaluate.py (TV2)
     }
 
 
 def find_raw(cfg):
-    """frames_root nếu có, nếu không thì file zip Kaggle trong data/raw/ (không cần giải nén)."""
+    """frames_root if it exists, otherwise the Kaggle zip file in data/raw/ (no need to extract)."""
     root = data_paths(cfg)["frames_root"]
     if root.exists():
         return root
     zips = sorted(root.parent.glob("*.zip"))
     if zips:
         return zips[0]
-    raise FileNotFoundError(f"Không thấy dữ liệu Kaggle ở {root} hoặc {root.parent}/*.zip")
+    raise FileNotFoundError(f"Kaggle data not found at {root} or {root.parent}/*.zip")
 
 
 def read_split(cfg, split):
@@ -64,7 +64,7 @@ def read_split(cfg, split):
 
 
 def build_store(cfg):
-    """Dùng frame đã đóng gói (.npy) nếu có, nếu không thì đọc PNG trực tiếp."""
+    """Use packed frames (.npy) if available, otherwise read PNGs directly."""
     p = data_paths(cfg)
     if any(p["packed_dir"].glob("*/*.npy")):
         return VideoStore(p["packed_dir"])
@@ -72,18 +72,18 @@ def build_store(cfg):
 
 
 def clip_starts(n_frames, clip_len, stride, max_clips=None):
-    """Vị trí bắt đầu các clip trong một video có n_frames frame."""
+    """Start positions of the clips in a video with n_frames frames."""
     last = max(n_frames - clip_len, 0)
     starts = list(range(0, last + 1, stride))
     if starts[-1] != last:
-        starts.append(last)  # luôn phủ tới cuối video
+        starts.append(last)  # always cover up to the end of the video
     if max_clips and len(starts) > max_clips:
         starts = [starts[i] for i in np.linspace(0, len(starts) - 1, max_clips).round().astype(int)]
     return starts
 
 
 def split_clip_params(cfg, split):
-    """(stride bất thường, stride Normal, số clip tối đa/video) của một split."""
+    """(anomaly stride, Normal stride, max clips/video) for a split."""
     d = cfg["data"]
     if split == "test":
         s = d.get("test_clip_stride", d["clip_len"])
@@ -92,20 +92,20 @@ def split_clip_params(cfg, split):
 
 
 def load_video(cfg, split, video, store=None):
-    """Toàn bộ frame của một video: uint8 (N, 64, 64, 3) RGB. Đưa từng clip qua
-    transforms.build_eval_transform(cfg) để tiền xử lý giống hệt lúc train."""
+    """All frames of a video: uint8 (N, 64, 64, 3) RGB. Pass each clip through
+    transforms.build_eval_transform(cfg) for preprocessing identical to training."""
     store = store or build_store(cfg)
     folder = FOLDER[split]
     return store.frames(folder, video, np.arange(store.length(folder, video)))
 
 
 class UCFCrimeClips(Dataset):
-    """Tham số ghi đè (mặc định lấy theo configs/base.yaml):
-    - videos: chỉ dùng các video này, list[(video, class_name, n_frames)] như read_split
-    - stride: một bước trượt cho mọi video; max_clips: giới hạn clip/video (0 = không giới hạn)
-    - jitter: dịch ngẫu nhiên vị trí clip (mặc định chỉ bật cho split "train")
-    Trích đặc trưng cho MIL: UCFCrimeClips(cfg, split, build_eval_transform(cfg), stride=clip_len,
-    max_clips=0, jitter=False) -> mọi clip không chồng lấn của mỗi video, theo thứ tự thời gian.
+    """Override parameters (defaults come from configs/base.yaml):
+    - videos: only use these videos, list[(video, class_name, n_frames)] as returned by read_split
+    - stride: one sliding step for all videos; max_clips: clip limit per video (0 = unlimited)
+    - jitter: random shift of the clip position (by default only enabled for the "train" split)
+    Feature extraction for MIL: UCFCrimeClips(cfg, split, build_eval_transform(cfg), stride=clip_len,
+    max_clips=0, jitter=False) -> every non-overlapping clip of each video, in temporal order.
     """
 
     def __init__(self, cfg, split="train", transform=None, store=None, videos=None, stride=None, max_clips=None,
@@ -114,7 +114,7 @@ class UCFCrimeClips(Dataset):
         self.clip_len = cfg["data"]["clip_len"]
         self.folder = FOLDER[split]
         self.store = store or build_store(cfg)
-        # dịch ngẫu nhiên vị trí bắt đầu khi train (tăng cường theo thời gian)
+        # random shift of the start position during training (temporal augmentation)
         jitter = split == "train" if jitter is None else jitter
         self.max_shift = cfg["data"]["clip_stride"] // 2 if jitter else 0
         anomaly_stride, normal_stride, cap = split_clip_params(cfg, split)
@@ -130,7 +130,7 @@ class UCFCrimeClips(Dataset):
         return len(self.items)
 
     def frame_positions(self, i, shift=0):
-        """Vị trí các frame của clip i (đã kẹp trong video: video ngắn lặp frame cuối)."""
+        """Frame positions of clip i (clamped to the video: short videos repeat the last frame)."""
         video, start, _ = self.items[i]
         n = self.store.length(self.folder, video)
         return np.clip(np.arange(start + shift, start + shift + self.clip_len), 0, n - 1)
@@ -148,7 +148,7 @@ class UCFCrimeClips(Dataset):
 
 
 def make_balanced_sampler(dataset, num_samples=None):
-    """WeightedRandomSampler lấy clip Normal và Anomaly với xác suất bằng nhau (thay cho shuffle)."""
+    """WeightedRandomSampler drawing Normal and Anomaly clips with equal probability (instead of shuffle)."""
     y = dataset.binary_labels
     weights = 1.0 / np.bincount(y, minlength=2)[y]
     return WeightedRandomSampler(torch.tensor(weights), num_samples or len(y), replacement=True)

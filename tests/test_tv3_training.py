@@ -1,4 +1,4 @@
-"""[Owner: TV3] Test framework train / MIL / checkpoint trên dữ liệu giả (CPU, không cần dữ liệu Kaggle, ~1 phút).
+"""[Owner: TV3] Tests for the train / MIL / checkpoint framework on fake data (CPU, no Kaggle data needed, ~1 minute).
 
     pytest tests/test_tv3_training.py
 """
@@ -30,20 +30,20 @@ def test_config_overrides(monkeypatch):
     cfg = load_config(ROOT / "configs/m3_swin3d.yaml", ["train.lr=5e-5", "model.grad_checkpointing=true"])
     assert cfg["train"]["batch_size"] == 4 and cfg["data"]["frames_root"] == "/kaggle/input/x"
     assert cfg["train"]["lr"] == 5e-5 and cfg["model"]["grad_checkpointing"] is True
-    assert cfg["model"]["name"] == "swin3d_t" and cfg["data"]["clip_len"] == 16  # vẫn kế thừa base.yaml
+    assert cfg["model"]["name"] == "swin3d_t" and cfg["data"]["clip_len"] == 16  # still inherits base.yaml
 
 
 # --------------------------------------------------------------------------- #
-# Head với mọi backbone (task tuần 1)
+# Heads with every backbone (week 1 task)
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("name", list(DIMS))
 def test_every_backbone_with_heads(name):
     if name in ("i3d_r50", "x3d_s") and not HAS_PTV:
-        pytest.skip("cần pip install pytorchvideo")
+        pytest.skip("requires pip install pytorchvideo")
     backbone, feat_dim = build_model(name, num_classes=14, pretrained=False)
     assert feat_dim == DIMS[name]
     with torch.no_grad():
-        f = backbone.eval()(torch.randn(2, 3, 16, 112, 112))  # giao thức chung: 16 frame, 112px
+        f = backbone.eval()(torch.randn(2, 3, 16, 112, 112))  # shared protocol: 16 frames, 112px
         assert f.shape == (2, feat_dim)
         assert ClsHead(feat_dim, 14).eval()(f).shape == (2, 14)
         s = MILHead(feat_dim).eval()(torch.randn(2, 32, feat_dim))
@@ -59,7 +59,7 @@ def test_swin_renormalisation_and_forward_match_torchvision():
     x_kin = (pixels - view(KINETICS_MEAN)) / view(KINETICS_STD)
     x_img = (pixels - view(IMAGENET_MEAN)) / view(IMAGENET_STD)
     with torch.no_grad():
-        assert torch.allclose(m(x_kin), m.net(x_img), atol=1e-4)  # forward tự viết == forward torchvision
+        assert torch.allclose(m(x_kin), m.net(x_img), atol=1e-4)  # custom forward == torchvision forward
 
 
 def test_swin_freeze_and_grad_checkpointing():
@@ -76,7 +76,7 @@ def test_swin_freeze_and_grad_checkpointing():
     with torch.no_grad():
         ref = m(x)
     m.set_grad_checkpointing(True).train()
-    for mod in m.modules():  # tắt dropout/stochastic depth để so sánh
+    for mod in m.modules():  # disable dropout/stochastic depth for the comparison
         if mod.__class__.__name__ in ("Dropout", "StochasticDepth"):
             mod.eval()
     out = m(x)
@@ -86,13 +86,13 @@ def test_swin_freeze_and_grad_checkpointing():
 
 
 # --------------------------------------------------------------------------- #
-# Pipeline đầu-cuối trên dữ liệu giả: train cls -> extract -> train MIL -> evaluate.py (TV2)
+# End-to-end pipeline on fake data: train cls -> extract -> train MIL -> evaluate.py (TV2)
 # --------------------------------------------------------------------------- #
 CLASSES_USED = ["NormalVideos", "Abuse", "Fighting"]
 
 
 def make_fake_dataset(root, rng):
-    """Frame packed (.npy) cho train/val/test + PNG cho test (evaluate.py đọc PNG) + split + nhãn frame."""
+    """Packed frames (.npy) for train/val/test + PNGs for test (evaluate.py reads PNGs) + splits + frame labels."""
     from PIL import Image
     packed, raw, splits = root / "frames", root / "raw", root / "splits"
     splits.mkdir(parents=True)
@@ -106,7 +106,7 @@ def make_fake_dataset(root, rng):
                 n = int(rng.integers(20, 60))
                 frames = rng.integers(0, 60, (n, 64, 64, 3), dtype=np.uint8)
                 y = np.zeros(n, int)
-                if c != "NormalVideos":  # đoạn bất thường sáng hơn -> model học được
+                if c != "NormalVideos":  # the anomalous segment is brighter -> learnable
                     a = n // 3
                     frames[a:a + n // 3] += 150
                     y[a:a + n // 3] = 1
@@ -151,19 +151,19 @@ def test_pipeline_end_to_end(pipeline):
     assert (tmp / "weights" / "mobilenet_gru_cls_last.pt").exists()
     assert len((tmp / "logs" / "mobilenet_gru_cls.csv").read_text().splitlines()) == 3  # header + 2 epoch
 
-    # resume từ last checkpoint: epoch 3
+    # resume from the last checkpoint: epoch 3
     cfg3 = load_config(ROOT / "configs/b0_mobilenet_gru.yaml", overrides + ["train.epochs=3"])
     model3, _ = build_video_model(cfg3, "cls", pretrained=False)
     fit(cfg3, model3, tl, vl, vids, "cpu", out_dir=tmp / "weights", use_wandb=False, log_dir=tmp / "logs3",
         resume=tmp / "weights" / "mobilenet_gru_cls_last.pt")
-    assert len((tmp / "logs3" / "mobilenet_gru_cls.csv").read_text().splitlines()) == 2  # chỉ epoch 3
+    assert len((tmp / "logs3" / "mobilenet_gru_cls.csv").read_text().splitlines()) == 2  # epoch 3 only
 
-    # checkpoint cls đọc lại đúng
+    # the cls checkpoint loads back correctly
     m2 = load_model(cfg, "cls", best_path)
     x = torch.randn(2, 3, 16, 32, 32)
     assert m2(x).shape == (2, 14)
 
-    # trích feature (mọi split) -> đúng số snippet
+    # extract features (every split) -> correct number of snippets
     backbone, feat_dim = load_backbone(cfg, best_path)
     fdir = tmp / "features" / "mobilenet_gru"
     for split in ["train", "val", "test"]:
@@ -171,9 +171,9 @@ def test_pipeline_end_to_end(pipeline):
     (fdir / "meta.json").write_text(json.dumps({"feat_dim": feat_dim, "ckpt": str(best_path)}))
     f = np.load(next((fdir / "test").glob("*.npy")))
     assert f.dtype == np.float16 and f.shape[1] == 256
-    assert extract_split(cfg, backbone, "test", fdir, "cpu", num_workers=0) == 0  # đã có -> bỏ qua
+    assert extract_split(cfg, backbone, "test", fdir, "cpu", num_workers=0) == 0  # already present -> skipped
 
-    # MIL trên feature + chấm test
+    # MIL on features + test scoring
     ckpt, best_mil, res = train_mil(cfg, fdir, "cpu", out_dir=tmp / "weights", results_dir=tmp / "results",
                                     iterations=30)
     assert ckpt.exists() and res["n_videos"] == 6 and 0 <= res["frame_auc"] <= 1
@@ -185,11 +185,11 @@ def test_pipeline_end_to_end(pipeline):
 
 @pytest.mark.parametrize("mode", ["cls", "mil"])
 def test_evaluate_cli_loads_tv3_checkpoints(pipeline, mode):
-    """Giao kèo với TV2: src.evaluate đọc được checkpoint do train.py / train_mil.py tạo ra."""
+    """Contract with TV2: src.evaluate loads the checkpoints produced by train.py / train_mil.py."""
     tmp, overrides = pipeline
     ckpt = tmp / "weights" / f"mobilenet_gru_{mode}.pt"
     if not ckpt.exists():
-        pytest.skip("cần chạy test_pipeline_end_to_end trước")
+        pytest.skip("run test_pipeline_end_to_end first")
     env = {**os.environ, "CFG_OVERRIDES": ";".join(overrides)}
     r = subprocess.run([sys.executable, "-m", "src.evaluate", "--config", "configs/b0_mobilenet_gru.yaml",
                         "--ckpt", str(ckpt), "--mode", mode, "--out_dir", str(tmp / "eval"), "--device", "cpu"],
@@ -210,7 +210,7 @@ def test_mil_checkpoint_kaggle_path_portability(tmp_path):
     cls_model, feat_dim = build_video_model(cfg, "cls", pretrained=False)
     cls_path = save_checkpoint(tmp_path / "mobilenet_gru_cls.pt", cls_model, cfg, "cls")
     mil_head = MILHead(feat_dim)
-    # Giả lập backbone_ckpt lưu đường dẫn tuyệt đối kiểu Kaggle trên Linux
+    # Simulate a backbone_ckpt stored as an absolute Kaggle-style Linux path
     mil_path = save_mil_checkpoint(
         tmp_path / "mobilenet_gru_mil.pt",
         mil_head,
@@ -235,7 +235,7 @@ def test_rtfm_head_loss_and_sweep(pipeline):
     s, f = head.forward_with_features(x_seq)
     assert s.shape == (4, 32) and f.shape == (4, 32, 256)
     assert ((s >= 0) & (s <= 1)).all()
-    # Tương thích online inference S=1
+    # Online inference compatibility S=1
     assert head(torch.randn(2, 1, 256)).shape == (2, 1)
     loss = rtfm_mil_loss(s[:2], s[2:], f[:2], f[2:], topk=3)
     loss.backward()
@@ -244,13 +244,16 @@ def test_rtfm_head_loss_and_sweep(pipeline):
     tmp, overrides = pipeline
     fdir = tmp / "features" / "mobilenet_gru"
     if not (fdir / "meta.json").exists():
-        pytest.skip("cần chạy test_pipeline_end_to_end trước")
+        pytest.skip("run test_pipeline_end_to_end first")
     cfg = load_config(ROOT / "configs/b0_mobilenet_gru.yaml", overrides)
     rows, csv_path, json_path = run_sweep(
         cfg, fdir, PRESETS["quick"], "cpu", "mobilenet_gru",
         tmp / "sweep_w", tmp / "sweep_res", iterations=15,
     )
     assert len(rows) == 2 and csv_path.exists() and json_path.exists()
+    # select configurations on val only (never test) -> the first row has the highest val_video_auc
+    assert rows[0]["val_video_auc"] == max(r["val_video_auc"] for r in rows)
+    assert all(r["selected_by"] == "val_video_auc" for r in rows)
     rtfm_row = next(r for r in rows if r["head"] == "rtfm")
     loaded = load_model(cfg, "mil", rtfm_row["ckpt"], "cpu")
     out = loaded(torch.randn(2, 3, 16, 32, 32))
@@ -295,6 +298,10 @@ def test_select_threshold_calibration():
     assert rep["normal_videos_used"] == 6
     assert 0.0 <= rep["recommended_for_app"]["threshold"] <= 1.0
     assert len(rep["table"]) == 4
+    assert rep["recommended_for_app"]["target_normal_fpr"] == 0.05  # nearest target to app_target=0.01
+    rep10 = calibrate_thresholds(scores, vclass, targets=(0.05, 0.10), smooth_windows=(1, 3), app_target=0.10)
+    assert rep10["recommended_for_app"]["target_normal_fpr"] == 0.10
+    assert rep10["recommended_for_app"]["smooth_window"] == 3
 
 
 @pytest.mark.parametrize("cfg_file,mode", [

@@ -1,4 +1,4 @@
-"""[Owner: TV4] Đọc frame từ file / webcam / RTSP bằng OpenCV trong thread riêng (queue)."""
+"""[Owner: TV4] Read frames from file / webcam / RTSP with OpenCV in a separate thread (queue)."""
 
 import math
 import queue

@@ -1,150 +1,150 @@
-# Phân công công việc chi tiết — 4 thành viên (7 tuần)
+# Detailed task assignment — 4 members (7 weeks)
 
-> Nguyên tắc: mỗi người = **1 họ mô hình** (phần Deep Learning) + **1 mảng hệ thống** (phần Application).
-> Mọi người dùng chung `configs/base.yaml`, `src/data`, `src/utils/metrics.py`, `src/evaluate.py` → kết quả so sánh được.
-> Đánh dấu `[x]` khi xong. Mỗi task ghi rõ **đầu ra** để kiểm tra.
+> Principle: each person = **1 model family** (Deep Learning part) + **1 system area** (Application part).
+> Everyone shares `configs/base.yaml`, `src/data`, `src/utils/metrics.py`, `src/evaluate.py` → comparable results.
+> Tick `[x]` when done. Each task states its **output** so it can be checked.
 
-| | Mô hình | Mảng hệ thống | File chính |
+| | Model | System area | Main files |
 |---|---|---|---|
-| **TV1** | M1 R(2+1)D-18 + B0 MobileNetV3-GRU | Dữ liệu & tiền xử lý | `scripts/prepare_data.py`, `src/data/*`, `src/models/r2plus1d.py`, `mobilenet_gru.py` |
-| **TV2** | M2 I3D-R50 | Đánh giá & benchmark | `src/utils/metrics.py`, `src/evaluate.py`, `src/benchmark.py`, `src/visualize.py`, `scripts/run_all_benchmarks.py` |
+| **TV1** | M1 R(2+1)D-18 + B0 MobileNetV3-GRU | Data & preprocessing | `scripts/prepare_data.py`, `src/data/*`, `src/models/r2plus1d.py`, `mobilenet_gru.py` |
+| **TV2** | M2 I3D-R50 | Evaluation & benchmark | `src/utils/metrics.py`, `src/evaluate.py`, `src/benchmark.py`, `src/visualize.py`, `scripts/run_all_benchmarks.py` |
 | **TV3** | M3 Video Swin-T | Training framework & MIL | `src/train.py`, `src/train_mil.py`, `src/extract_features.py`, `src/models/heads.py`, `src/losses/` |
-| **TV4** | M4 X3D-S (/MoViNet-A0) | Ứng dụng & triển khai | `app/*`, `src/export_onnx.py`, `Dockerfile` |
+| **TV4** | M4 X3D-S (/MoViNet-A0) | Application & deployment | `app/*`, `src/export_onnx.py`, `Dockerfile` |
 
 ---
 
-## Giai đoạn 0 — Khởi động (Tuần 1, nửa đầu) — CẢ NHÓM
-- [ ] Tạo repo GitHub từ thư mục này, mời 4 thành viên; quy ước branch `feat/<tên>-<việc>`, merge qua Pull Request (1 người review)
-- [ ] Đọc PLAN.md, thống nhất **giao thức thí nghiệm** (`configs/base.yaml`) — không đổi sau tuần 1
-- [ ] Chốt môi trường: Python 3.10, `pip install -r requirements.txt`; chọn nơi chạy GPU (máy cá nhân / Colab / Kaggle)
-- [ ] Tạo wandb project `ucf-crime-vad`, mời cả nhóm
-- [ ] Lịch họp: 1 buổi/tuần (30 phút) + nhóm chat; TV2 giữ bảng tiến độ
+## Phase 0 — Kick-off (first half of week 1) — WHOLE TEAM
+- [ ] Create the GitHub repo from this folder, invite the 4 members; branch convention `feat/<name>-<task>`, merge via Pull Request (1 reviewer)
+- [ ] Read PLAN.md, agree on the **experimental protocol** (`configs/base.yaml`) — no changes after week 1
+- [ ] Lock the environment: Python 3.10, `pip install -r requirements.txt`; choose where to run GPU jobs (own machine / Colab / Kaggle)
+- [ ] Create the wandb project `ucf-crime-vad`, invite the team
+- [ ] Meetings: 1 per week (30 minutes) + team chat; TV2 keeps the progress board
 
 ---
 
-## TV1 — Dữ liệu + R(2+1)D-18 + MobileNetV3-GRU
+## TV1 — Data + R(2+1)D-18 + MobileNetV3-GRU
 
-**Tuần 1 — Dữ liệu**
-- [x] Tải Kaggle UCF-Crime vào `data/raw/ucf_crime/`; tải file nhãn thời gian vào `data/annotations/`
-- [x] `scripts/prepare_data.py`: nhóm ảnh theo video, kiểm tra thiếu/lỗi, tạo split train/val (90/10 theo video) /test → `data/processed/splits/`
-- [x] Map ảnh test ↔ nhãn frame (`src/data/annotations.py`), lưu `test_frame_labels.npz`; kiểm tra khớp 290 video test
-- [x] `notebooks/01_eda.ipynb`: phân bố lớp, độ dài video, tỉ lệ frame bất thường, ảnh mẫu → **hình cho báo cáo**
+**Week 1 — Data**
+- [x] Download Kaggle UCF-Crime into `data/raw/ucf_crime/`; download the temporal label file into `data/annotations/`
+- [x] `scripts/prepare_data.py`: group images by video, check missing/broken frames, create train/val (90/10 by video) /test splits → `data/processed/splits/`
+- [x] Map test images ↔ frame labels (`src/data/annotations.py`), save `test_frame_labels.npz`; check all 290 test videos match
+- [x] `notebooks/01_eda.ipynb`: class distribution, video length, share of anomalous frames, sample frames → **figures for the report**
 
-**Tuần 2 — Dataloader + baseline**
-- [x] `src/data/ucf_crime.py` (clip 16 frame, stride 8), `transforms.py` (train/eval), sampler cân bằng → **bàn giao cho cả nhóm đầu tuần 2**
-- [ ] Fine-tune **M1 R(2+1)D-18** chế độ cls (dùng `train.py` của TV3) → `weights/r2plus1d_18_cls.pt`
-- [ ] Chạy `evaluate.py` cho M1 → kết quả baseline đầu tiên
+**Week 2 — Dataloader + baseline**
+- [x] `src/data/ucf_crime.py` (16-frame clips, stride 8), `transforms.py` (train/eval), balanced sampler → **handed to the team at the start of week 2**
+- [ ] Fine-tune **M1 R(2+1)D-18** in cls mode (with TV3's `train.py`) → `weights/r2plus1d_18_cls.pt`
+- [ ] Run `evaluate.py` for M1 → first baseline result
 
-**Tuần 3–4 — Mô hình**
-- [ ] Train **B0 MobileNetV3+GRU** chế độ cls
-- [ ] M1 chế độ MIL (trích feature + `train_mil.py`)
-- [ ] Ablation trên M1: input 112 vs 160; clip 8 vs 16 frame
+**Weeks 3–4 — Models**
+- [ ] Train **B0 MobileNetV3+GRU** in cls mode
+- [ ] M1 in MIL mode (feature extraction + `train_mil.py`)
+- [ ] Ablation on M1: input 112 vs 160; 8 vs 16-frame clips
 
-**Tuần 5–6 — Phân tích**
-- [ ] `notebooks/03_error_analysis.ipynb`: AUC theo lớp, lớp khó (Shoplifting, Stealing…), ví dụ dự đoán sai
-- [ ] Vẽ score theo thời gian vs ground truth cho 6–8 video tiêu biểu
-- [ ] Thử mô hình tốt nhất trên 5–10 video ngoài tập (CCTV công khai)
+**Weeks 5–6 — Analysis**
+- [ ] `notebooks/03_error_analysis.ipynb`: per-class AUC, hard classes (Shoplifting, Stealing…), mispredicted examples
+- [ ] Plot score over time vs ground truth for 6–8 representative videos
+- [ ] Try the best model on 5–10 out-of-dataset videos (public CCTV)
 
-**Tuần 7 — Báo cáo:** Mục *Dữ liệu & tiền xử lý*, *Mô hình M1/B0*, slide tương ứng
+**Week 7 — Report:** sections *Data & preprocessing*, *Models M1/B0*, matching slides
 
 ---
 
-## TV2 — Đánh giá & benchmark + I3D-R50
+## TV2 — Evaluation & benchmark + I3D-R50
 
-**Tuần 1**
-- [ ] Hoàn thiện `src/utils/metrics.py` (frame AUC, AUC theo lớp, FPR@0.5, FPR@TPR90) + `tests/test_metrics.py`
-- [ ] Tải & chuẩn bị **RWF-2000** vào `data/external/` (cross-dataset)
+**Week 1**
+- [ ] Finish `src/utils/metrics.py` (frame AUC, per-class AUC, FPR@0.5, FPR@TPR90) + `tests/test_metrics.py`
+- [ ] Download & prepare **RWF-2000** into `data/external/` (cross-dataset)
 
-**Tuần 2**
-- [ ] `src/evaluate.py`: chạy 290 video test, xuất JSON vào `results/tables/`, điểm frame vào `results/predictions/`
-- [ ] `src/benchmark.py`: params, file size, VRAM đỉnh, RAM, latency mean/p95, FPS (batch=1, warm-up)
-- [ ] Đánh giá baseline M1 của TV1 → kiểm tra pipeline đúng
+**Week 2**
+- [ ] `src/evaluate.py`: run the 290 test videos, write JSON to `results/tables/`, frame scores to `results/predictions/`
+- [ ] `src/benchmark.py`: params, file size, peak VRAM, RAM, latency mean/p95, FPS (batch=1, warm-up)
+- [ ] Evaluate TV1's M1 baseline → check the pipeline
 
-**Tuần 3–4 — Mô hình**
-- [ ] Fine-tune **M2 I3D-R50** chế độ cls; rồi chế độ MIL
-- [ ] Ablation trên M2: frozen vs fine-tune vài block cuối vs full
+**Weeks 3–4 — Models**
+- [ ] Fine-tune **M2 I3D-R50** in cls mode; then MIL mode
+- [ ] Ablation on M2: frozen vs fine-tuning the last blocks vs full
 
-**Tuần 5**
-- [ ] `scripts/run_all_benchmarks.py`: 5 model × {cls, mil} × {FP32, FP16, ONNX} → `results/tables/summary.csv`
-- [ ] `src/visualize.py`: ROC, **Pareto AUC-vs-FPS** (size = VRAM), bar AUC theo lớp
-- [ ] Bootstrap theo video (1000 lần) → khoảng tin cậy AUC, kiểm tra khác biệt có ý nghĩa
+**Week 5**
+- [ ] `scripts/run_all_benchmarks.py`: 5 models × {cls, mil} × {FP32, FP16, ONNX} → `results/tables/summary.csv`
+- [ ] `src/visualize.py`: ROC, **AUC-vs-FPS Pareto** (size = VRAM), per-class AUC bars
+- [ ] Video-level bootstrap (1000 resamples) → AUC confidence intervals, significance of differences
 
-**Tuần 6**
-- [ ] Đánh giá cross-dataset trên RWF-2000 (`notebooks/04_cross_dataset.ipynb`)
-- [ ] `notebooks/02_results_analysis.ipynb`: bảng & hình cuối cùng
+**Week 6**
+- [ ] Cross-dataset evaluation on RWF-2000 (`notebooks/04_cross_dataset.ipynb`)
+- [ ] `notebooks/02_results_analysis.ipynb`: final tables & figures
 
-**Tuần 7 — Báo cáo:** Mục *Thiết lập đánh giá*, *Kết quả & so sánh*; ghép bảng tổng hợp; slide kết quả
+**Week 7 — Report:** sections *Evaluation setup*, *Results & comparison*; merge the summary table; results slides
 
 ---
 
 ## TV3 — Training framework & MIL + Video Swin-T
 
-**Tuần 1**
-- [x] `src/utils/config.py` (đã có), `src/train.py`: vòng train AMP, AdamW + cosine, early stopping theo val AUC, lưu best checkpoint, log wandb
-- [x] `src/models/heads.py` (ClsHead, MILHead) — kiểm tra với mọi backbone trong `src/models/`
+**Week 1**
+- [x] `src/utils/config.py` (existing), `src/train.py`: AMP training loop, AdamW + cosine, early stopping on val AUC, best checkpoint, wandb logging
+- [x] `src/models/heads.py` (ClsHead, MILHead) — checked with every backbone in `src/models/`
 
-**Tuần 2**
-- [x] `src/extract_features.py`: trích feature snippet → `data/features/<model>/`
-- [x] `src/data/mil_dataset.py` + `src/train_mil.py` + `src/losses/mil_loss.py`; test trên feature M1 (`r2plus1d_18_k400_mil`: Frame AUC 0.7831, normal FPR@0.5 = 0.0184)
-- [x] Viết hướng dẫn chạy train/MIL trong README cho cả nhóm
+**Week 2**
+- [x] `src/extract_features.py`: snippet features → `data/features/<model>/`
+- [x] `src/data/mil_dataset.py` + `src/train_mil.py` + `src/losses/mil_loss.py`; tested on M1 features (`r2plus1d_18_k400_mil`: frame AUC 0.7831, normal FPR@0.5 = 0.0184)
+- [x] Write the train/MIL guide in the README for the team
 
-**Tuần 3–4 — Mô hình**
-- [x] Fine-tune **M3 Video Swin-T** chế độ cls (`weights/swin3d_t_cls.pt`: Frame AUC 0.7728, 834 FPS FP32 T4)
-- [x] M3 chế độ MIL (`weights/swin3d_t_mil.pt`: Frame AUC 0.7885, normal FPR@0.5 = 0.0488)
-- [ ] Ablation: thêm temporal conv/top-k (kiểu RTFM) vào MIL head trên model tốt nhất *(code `RTFMMILHead`, `rtfm_mil_loss`, `scripts/tune_mil.py` & notebook Kaggle đã xong + unit test pass; chờ chạy full feature trên Kaggle GPU)*
+**Weeks 3–4 — Models**
+- [x] Fine-tune **M3 Video Swin-T** in cls mode (`weights/swin3d_t_cls.pt`: frame AUC 0.7728, 834 FPS FP32 on T4)
+- [x] M3 in MIL mode (`weights/swin3d_t_mil.pt`: frame AUC 0.7885, normal FPR@0.5 = 0.0488)
+- [x] Ablation: add temporal conv/top-k (RTFM-style) to the MIL head on the best model (`results/tables/swin3d_t_mil_ablation.csv`: 8 configurations selected on val → MLP S=32 AdamW 5e-4, test AUC 0.7887; RTFM 0.762–0.791, not consistently better; frozen K400 0.7539 vs full 0.7885)
 
-**Tuần 5**
-- [ ] Tinh chỉnh model tốt nhất (lr, augmentation, số segment 32 vs 64) *(đã cài đặt trong `scripts/tune_mil.py` & `notebooks/kaggle_tv3_train.ipynb` mục E; chờ chạy trên Kaggle GPU)*
-- [x] Chọn **ngưỡng cảnh báo** theo FPR mục tiêu → bàn giao TV4 (`src/select_threshold.py`, `results/tables/thresholds.json`: Swin-T MIL τ=0.479 @ 5% normal FPR, R(2+1)D K400 MIL τ=0.067; chạy lại với `--features` trên Kaggle để hiệu chuẩn bằng tập val)
+**Week 5**
+- [x] Tune the best model (lr, 32 vs 64 segments, λ_sparse; partial fine-tuning + label smoothing 0.1: Swin `cls` 0.7728 → 0.7841)
+- [x] Choose the **alert threshold** for a target FPR → handed to TV4 (`src/select_threshold.py`, `results/tables/thresholds.json`: calibrated on the 80 Normal val videos for the val-selected MIL head; recommended 1% target + smoothing 3 + hysteresis → test normal FPR 8.5%, 82% of anomalous videos alerted, 3.3 false alarms/hour)
 
-**Tuần 6**
-- [x] Giải thích mô hình: Grad-CAM (3D-CNN) / attention map (Swin) cho các ca đúng & sai (`src/explain.py`, `notebooks/05_explainability.ipynb`, hình mẫu `results/figures/explain/`; chạy mục F2 trên Kaggle để bổ sung đầy đủ bộ TP/TN/FP/FN từ UCF-Crime Test)
+**Week 6**
+- [x] Explainability: Grad-CAM (3D-CNN) / attention maps (Swin) for correct & incorrect cases (`src/explain.py`, `notebooks/05_explainability.ipynb`, TP/FN/FP/TN figures in `results/figures/explain/`)
 
-**Tuần 7 — Báo cáo:** Mục *Phương pháp* (fine-tune, MIL loss), *Mô hình M3*, *Giải thích mô hình*; slide phương pháp *(đã soạn bản nháp hoàn chỉnh tại `reports/report/tv3_method_swin_explain.md` và khung slide cả nhóm tại `reports/slides/` — cập nhật số liệu ablation sau khi chạy mục E trên Kaggle)*
-
----
-
-## TV4 — Ứng dụng & triển khai + X3D-S
-
-**Tuần 1**
-- [x] Wireframe giao diện (video + biểu đồ score + bảng sự kiện)
-- [x] `app/video_source.py`: đọc file/webcam/RTSP trong thread riêng
-
-**Tuần 2**
-- [x] `app/inference.py`: bộ đệm trượt, lấy mẫu 1/10 frame, dùng **cùng transform** của TV1; chạy thử với M1
-- [x] Pipeline CLI: video vào → file CSV score theo thời gian
-
-**Tuần 3–4 — Mô hình + app v1**
-- [x] Fine-tune **M4 X3D-S** chế độ cls, rồi chế độ MIL (nếu kịp: MoViNet-A0)
-- [x] `app/streamlit_app.py` v1: upload video, biểu đồ score, cảnh báo cơ bản
-
-**Tuần 5 — Triển khai**
-- [x] `src/export_onnx.py`: FP32/FP16 ONNX + INT8 quantization cho M1/M4; kiểm tra sai lệch output (< 1e-3)
-- [x] `app/alerts.py`: làm mượt, hysteresis, lưu ảnh/clip sự kiện, SQLite log, Telegram (tuỳ chọn)
-- [x] App v2: webcam/RTSP, chọn model GPU/CPU, chỉnh ngưỡng
-
-**Tuần 6**
-- [ ] Đo **độ trễ cảnh báo** và **số báo động giả/giờ** trên video Normal dài
-- [ ] `Dockerfile`, README hướng dẫn chạy app; tích hợp model cuối cùng
-
-**Tuần 7 — Báo cáo:** Mục *Thiết kế hệ thống & triển khai*, *Mô hình M4*; **quay video demo** 3–5 phút; slide demo
+**Week 7 — Report:** sections *Method* (fine-tuning, MIL loss), *Model M3*, *Explainability*; method slides (`reports/report/tv3_method_swin_explain.md`, team slide deck in `reports/slides/team_presentation.md`)
 
 ---
 
-## Mốc kiểm tra chung
-| Mốc | Hạn | Điều kiện đạt |
-|---|---|---|
-| M0 — Giao thức | Cuối tuần 1 | Split + config chốt, `pytest` pass |
-| M1 — Baseline end-to-end | Cuối tuần 2 | R(2+1)D có AUC/FPR/FPS trên test |
-| M2 — Đủ mô hình | Cuối tuần 4 | 5 model chế độ cls + ≥ 3 model chế độ MIL; bảng kết quả v1 |
-| M3 — Chọn model triển khai | Cuối tuần 5 | Pareto + benchmark ONNX; app v2 chạy |
-| M4 — Code freeze | Cuối tuần 6 | Docker chạy, cross-dataset xong |
-| M5 — Nộp bài | Tuần 7 | Báo cáo + slide + code + video demo |
+## TV4 — Application & deployment + X3D-S
 
-## Sản phẩm nộp & người chịu trách nhiệm
-| Sản phẩm | Tổng hợp | Đóng góp |
+**Week 1**
+- [x] UI wireframe (video + score chart + event table)
+- [x] `app/video_source.py`: read file/webcam/RTSP in a separate thread
+
+**Week 2**
+- [x] `app/inference.py`: sliding buffer, sample 1/10 frames, use TV1's **same transform**; tried with M1
+- [x] CLI pipeline: video in → CSV of scores over time
+
+**Weeks 3–4 — Model + app v1**
+- [x] Fine-tune **M4 X3D-S** in cls mode, then MIL mode (if time: MoViNet-A0)
+- [x] `app/streamlit_app.py` v1: video upload, score chart, basic alerts
+
+**Week 5 — Deployment**
+- [ ] `src/export_onnx.py`: FP32/FP16 ONNX + INT8 quantisation for M1/M4; check the output error (< 1e-3)
+- [ ] `app/alerts.py`: smoothing, hysteresis, save event snapshots/clips, SQLite log, Telegram (optional)
+- [ ] App v2: webcam/RTSP, GPU/CPU model selection, threshold control
+
+**Week 6**
+- [ ] Measure **alert delay** and **false alarms per hour** on long Normal videos
+- [ ] `Dockerfile`, README on running the app; integrate the final model
+
+**Week 7 — Report:** sections *System design & deployment*, *Model M4*; **record the 3–5 minute demo video**; demo slides
+
+---
+
+## Team milestones
+| Milestone | Due | Done when |
 |---|---|---|
-| Báo cáo (`reports/report/`) | TV2 (ghép) | Mỗi TV viết mục của mình |
-| Slide (`reports/slides/`) | TV3 | Mỗi TV 3–5 slide |
-| Mã nguồn + README | TV4 (review cuối) | Cả nhóm |
-| Video demo (`reports/demo/`) | TV4 | TV1 chọn video thử |
+| M0 — Protocol | End of week 1 | Splits + config locked, `pytest` passes |
+| M1 — End-to-end baseline | End of week 2 | R(2+1)D has AUC/FPR/FPS on test |
+| M2 — All models | End of week 4 | 5 models in cls mode + ≥ 3 models in MIL mode; results table v1 |
+| M3 — Deployment model chosen | End of week 5 | Pareto + ONNX benchmark; app v2 running |
+| M4 — Code freeze | End of week 6 | Docker runs, cross-dataset done |
+| M5 — Submission | Week 7 | Report + slides + code + demo video |
+
+## Deliverables & owners
+| Deliverable | Consolidated by | Contributors |
+|---|---|---|
+| Report (`reports/report/`) | TV2 (merge) | Each member writes their sections |
+| Slides (`reports/slides/`) | TV3 | 3–5 slides per member |
+| Source code + README | TV4 (final review) | Whole team |
+| Demo video (`reports/demo/`) | TV4 | TV1 picks the test videos |

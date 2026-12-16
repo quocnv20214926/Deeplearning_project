@@ -1,0 +1,26 @@
+{
+  "model": "i3d_r50_full",
+  "mode": "cls",
+  "precision": "fp16",
+  "batch": 1,
+  "input_shape": [
+    1,
+    3,
+    16,
+    112,
+    112
+  ],
+  "warmup": 20,
+  "iters": 100,
+  "gpu": "Tesla T4",
+  "device": "cuda",
+  "params_m": 27.252558,
+  "file_mb": 104.28423023223877,
+  "vram_peak_mb": 84.8994140625,
+  "ram_mb": 1418.1875,
+  "latency_ms_mean": 8.774939429983988,
+  "latency_ms_p95": 10.435186399888606,
+  "latency_ms_std": 1.0772198097097283,
+  "clips_per_s": 113.96090058274336,
+  "fps": 1823.3744093238938
+}

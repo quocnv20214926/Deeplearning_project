@@ -1,23 +1,23 @@
-"""[Owner: TV3 — framework; mỗi TV chạy cho model của mình]
-Fine-tune backbone + ClsHead (chế độ cls) trên clip UCF-Crime, nhãn clip = nhãn video (14 lớp).
+"""[Owner: TV3 — framework; each member runs it for their own model]
+Fine-tune backbone + ClsHead (cls mode) on UCF-Crime clips, clip label = video label (14 classes).
 
     python -m src.train --config configs/m1_r2plus1d.yaml
     python -m src.train --config configs/m3_swin3d.yaml --set train.batch_size=8 train.grad_accum=2
-    python -m src.train --config configs/m1_r2plus1d.yaml --limit_videos 3 --epochs 1 --no_wandb   # chạy thử
+    python -m src.train --config configs/m1_r2plus1d.yaml --limit_videos 3 --epochs 1 --no_wandb   # smoke test
     python -m src.train --config configs/m1_r2plus1d.yaml --resume weights/r2plus1d_18_cls_last.pt
 
-Quy trình: AdamW + warmup tuyến tính + cosine (theo bước), AMP (fp16) trên GPU, tích luỹ gradient,
-đóng băng theo train.freeze, sampler cân bằng Normal/Anomaly (TV1).
-Val mỗi epoch — tập val KHÔNG có nhãn frame (tách từ Train), nên báo:
-    val_clip_auc   AUC nhị phân mức clip, score = 1 - softmax[Normal], nhãn clip = nhãn video  (mặc định để chọn best)
-    val_video_auc  AUC mức video, điểm video = trung bình top-3 clip
-    val_acc14      accuracy 14 lớp mức video (trung bình xác suất các clip)
-Lưu: weights/<model>_cls.pt (best theo train.monitor), weights/<model>_cls_last.pt (để --resume),
-log CSV results/logs/<tag>_cls.csv (+ wandb nếu bật).
+Recipe: AdamW + linear warmup + cosine (per step), AMP (fp16) on GPU, gradient accumulation,
+freezing via train.freeze, balanced Normal/Anomaly sampler (TV1).
+Validation every epoch — the val set has NO frame labels (split from Train), so it reports:
+    val_clip_auc   binary clip-level AUC, score = 1 - softmax[Normal], clip label = video label  (default for best)
+    val_video_auc  video-level AUC, video score = mean of the top-3 clips
+    val_acc14      video-level 14-class accuracy (mean of clip probabilities)
+Saves: weights/<model>_cls.pt (best by train.monitor), weights/<model>_cls_last.pt (for --resume),
+CSV log results/logs/<tag>_cls.csv (+ wandb if enabled).
 
-Khoá cấu hình thêm (đều có mặc định, ghi đè trong config của model hoặc --set):
+Extra config keys (all with defaults; override in the model config or with --set):
     train.grad_accum (1)  train.warmup_epochs (1)  train.patience (5)  train.monitor (val_clip_auc)
-    train.samples_per_epoch (= số clip train)  train.val_max_clips (16 clip/video)  train.label_smoothing (0)
+    train.samples_per_epoch (= number of train clips)  train.val_max_clips (16 clips/video)  train.label_smoothing (0)
     train.grad_clip (1.0)  model.grad_checkpointing (false)  model.dropout (0.5)
 """
 import argparse
@@ -41,10 +41,10 @@ from src.utils.config import load_config
 
 
 # --------------------------------------------------------------------------- #
-# Tiện ích
+# Utilities
 # --------------------------------------------------------------------------- #
 def limit_per_class(videos, n):
-    """Giữ tối đa n video mỗi lớp (chạy thử nhanh)."""
+    """Keep at most n videos per class (quick test runs)."""
     if not n:
         return videos
     seen, out = defaultdict(int), []
@@ -70,7 +70,7 @@ def safe_auc(y, s):
 
 
 class Logger:
-    """CSV luôn ghi; wandb nếu được bật và cài đặt (lỗi wandb không làm dừng train)."""
+    """Always write CSV; wandb when enabled and installed (wandb errors never stop training)."""
 
     def __init__(self, path, cfg, tag, use_wandb):
         self.path = Path(path)
@@ -81,8 +81,8 @@ class Logger:
                 import wandb
                 self.run = wandb.init(project=cfg["logging"]["wandb_project"], name=tag, config=cfg,
                                       job_type="cls")
-            except Exception as e:  # chưa login / không có mạng
-                print(f"[wandb] tắt: {e}")
+            except Exception as e:  # not logged in / no network
+                print(f"[wandb] disabled: {e}")
 
     def log(self, row):
         self.rows.append(row)
@@ -100,7 +100,7 @@ class Logger:
 
 
 # --------------------------------------------------------------------------- #
-# Train / val một epoch
+# Train / validate one epoch
 # --------------------------------------------------------------------------- #
 def autocast(device, enabled):
     return torch.autocast(device_type=device.split(":")[0], dtype=torch.float16,
@@ -140,7 +140,7 @@ def train_one_epoch(model, loader, optimizer, scheduler, scaler, criterion, devi
 
 @torch.no_grad()
 def validate(model, loader, video_ids, device, amp=True, normal_idx=0):
-    """video_ids[i] = video của clip i theo đúng thứ tự loader (shuffle=False)."""
+    """video_ids[i] = video of clip i in the loader order (shuffle=False)."""
     model.eval()
     probs, cls = [], []
     for x, y, _ in loader:
@@ -214,10 +214,10 @@ def fit(cfg, model, train_loader, val_loader, val_video_ids, device, out_dir="we
         scheduler.load_state_dict(state["scheduler"])
         scaler.load_state_dict(state["scaler"])
         start, best, bad = state["epoch"] + 1, state["best"], state["bad_epochs"]
-        print(f"Tiếp tục từ epoch {state['epoch']} (best {monitor} = {best:.4f})")
+        print(f"Resuming from epoch {state['epoch']} (best {monitor} = {best:.4f})")
     logger = Logger(Path(log_dir or ROOT / cfg["logging"]["out_dir"]) / f"{tag}_cls.csv", cfg, tag, use_wandb)
-    print(f"{name}: {sum(p.numel() for p in params) / 1e6:.1f}M tham số train | {steps_per_epoch} bước/epoch | "
-          f"batch {t['batch_size']}x{grad_accum} | AMP {amp} | thiết bị {device}", flush=True)
+    print(f"{name}: {sum(p.numel() for p in params) / 1e6:.1f}M trainable params | {steps_per_epoch} steps/epoch | "
+                f"batch {t['batch_size']}x{grad_accum} | AMP {amp} | device {device}", flush=True)
     for epoch in range(start, epochs + 1):
         t0 = time.time()
         row = {"epoch": epoch}
@@ -240,10 +240,10 @@ def fit(cfg, model, train_loader, val_loader, val_video_ids, device, out_dir="we
                     "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(), "epoch": epoch,
                     "best": best, "bad_epochs": bad, "cfg": cfg}, last_path)
         print(f"Epoch {epoch}/{epochs} | loss {row['train_loss']:.4f} | clip AUC {row['val_clip_auc']:.4f} | "
-              f"video AUC {row['val_video_auc']:.4f} | acc14 {row['val_acc14']:.3f} | {row['epoch_min']:.1f} phút"
-              f"{' | * lưu best' if improved else ''}", flush=True)
+                    f"video AUC {row['val_video_auc']:.4f} | acc14 {row['val_acc14']:.3f} | {row['epoch_min']:.1f} min"
+                    f"{' | * saved best' if improved else ''}", flush=True)
         if bad >= t.get("patience", 5):
-            print(f"Early stopping: {monitor} không cải thiện {bad} epoch")
+            print(f"Early stopping: {monitor} did not improve for {bad} epochs")
             break
     logger.finish()
     print(f"Xong. Best {monitor} = {best:.4f} -> {best_path}")
@@ -253,12 +253,12 @@ def fit(cfg, model, train_loader, val_loader, val_video_ids, device, out_dir="we
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI", help="ghi đè config, vd train.lr=5e-5")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="config override, e.g. train.lr=5e-5")
     ap.add_argument("--epochs", type=int)
-    ap.add_argument("--limit_videos", type=int, default=0, help="chỉ dùng N video mỗi lớp (chạy thử)")
-    ap.add_argument("--max_steps", type=int, help="giới hạn số bước optimizer mỗi epoch (chạy thử)")
-    ap.add_argument("--samples_per_epoch", type=int, help="số clip mỗi epoch (mặc định: toàn bộ clip train)")
-    ap.add_argument("--tag", help="tên file đầu ra (mặc định: tên model)")
+    ap.add_argument("--limit_videos", type=int, default=0, help="use only N videos per class (smoke test)")
+    ap.add_argument("--max_steps", type=int, help="limit optimizer steps per epoch (smoke test)")
+    ap.add_argument("--samples_per_epoch", type=int, help="clips per epoch (default: all training clips)")
+    ap.add_argument("--tag", help="output file name (default: model name)")
     ap.add_argument("--out_dir", default=str(ROOT / "weights"))
     ap.add_argument("--device")
     ap.add_argument("--resume")

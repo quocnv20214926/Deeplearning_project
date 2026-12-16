@@ -1,17 +1,17 @@
-"""[Owner: TV3] Dựng model, lưu/đọc checkpoint — giao kèo chung giữa train (TV3) và evaluate/benchmark (TV2), app (TV4).
+"""[Owner: TV3] Build models, save/load checkpoints — the shared contract between train (TV3), evaluate/benchmark (TV2) and the app (TV4).
 
-Model dùng khi suy luận nhận clip (B, 3, T, H, W) đã chuẩn hoá Kinetics (src/data/transforms.py):
-- mode "cls": VideoModel(backbone, ClsHead) -> logits (B, 14); score bất thường = 1 - softmax[:, Normal].
-- mode "mil": VideoModel(backbone, MILHead) -> LOGIT (B,) của xác suất bất thường; sigmoid(out) = điểm MIL.
-  (MILHead kết thúc bằng Sigmoid; trả logit để khớp mặc định `evaluate.py --mil_output logit`.)
+The inference model takes Kinetics-normalised clips (B, 3, T, H, W) (src/data/transforms.py):
+- mode "cls": VideoModel(backbone, ClsHead) -> logits (B, 14); anomaly score = 1 - softmax[:, Normal].
+- mode "mil": VideoModel(backbone, MILHead) -> LOGIT (B,) of the anomaly probability; sigmoid(out) = MIL score.
+    (MILHead ends with a Sigmoid; we return the logit to match the `evaluate.py --mil_output logit` default.)
 
-Định dạng checkpoint (torch.save dict):
+Checkpoint format (torch.save dict):
     cls (weights/<model>_cls.pt): {"format": 1, "model": name, "mode": "cls", "classes": [...], "feat_dim": D,
                                    "state_dict": <VideoModel>, "epoch", "metrics", "cfg"}
     mil (weights/<model>_mil.pt): {"format": 1, "model": name, "mode": "mil", "feat_dim": D,
-                                   "head_state_dict": <MILHead>, "backbone_ckpt": <đường dẫn cls ckpt | None>,
+                                   "head_state_dict": <MILHead>, "backbone_ckpt": <path to cls ckpt | None>,
                                    "metrics", "cfg"}
-    backbone_ckpt=None nghĩa là feature lấy từ backbone pretrained Kinetics (chưa fine-tune).
+    backbone_ckpt=None means the features come from the Kinetics-pretrained backbone (not fine-tuned).
 """
 from pathlib import Path
 
@@ -28,7 +28,7 @@ CKPT_FORMAT = 1
 
 
 def portable_ckpt_path(path):
-    """Lưu đường dẫn tương đối POSIX nếu nằm trong repo để tránh vỡ khi chuyển máy (Kaggle -> Windows)."""
+    """Store a relative POSIX path when inside the repo so it survives moving machines (Kaggle -> Windows)."""
     if path is None:
         return None
     p = Path(path)
@@ -39,7 +39,7 @@ def portable_ckpt_path(path):
 
 
 def resolve_backbone_ckpt(backbone_ckpt, mil_ckpt=None):
-    """Tìm file backbone_ckpt cho MIL checkpoint kể cả khi đường dẫn gốc là từ máy khác (vd Kaggle)."""
+    """Locate the backbone_ckpt file of a MIL checkpoint even when the stored path is from another machine (e.g. Kaggle)."""
     if backbone_ckpt is None:
         return None
     raw = str(backbone_ckpt)
@@ -58,7 +58,7 @@ def resolve_backbone_ckpt(backbone_ckpt, mil_ckpt=None):
         if c.is_file():
             return str(c)
     raise FileNotFoundError(
-        f"Không tìm thấy backbone_ckpt={backbone_ckpt!r} (đã thử: {', '.join(seen)})"
+        f"backbone_ckpt={backbone_ckpt!r} not found (tried: {', '.join(seen)})"
     )
 
 
@@ -67,7 +67,7 @@ def load_cfg(path, overrides=None):
 
 
 def get_class_names(cfg=None):
-    """Thứ tự lớp = chỉ số output của ClsHead (Normal ở vị trí 0)."""
+    """Class order = ClsHead output index (Normal at position 0)."""
     return list(CLASSES)
 
 
@@ -76,18 +76,18 @@ def normal_index(class_names, normal="NormalVideos"):
 
 
 def apply_freeze(backbone, mode="none"):
-    """Đóng băng theo cfg train.freeze nếu backbone hỗ trợ; "backbone" luôn làm được."""
+    """Freeze according to cfg train.freeze if the backbone supports it; "backbone" always works."""
     if hasattr(backbone, "set_freeze"):
         backbone.set_freeze(mode)
     elif mode == "backbone":
         backbone.requires_grad_(False)
     elif mode != "none":
-        print(f"[cảnh báo] {type(backbone).__name__} không hỗ trợ freeze='{mode}', train toàn bộ")
+        print(f"[warning] {type(backbone).__name__} does not support freeze='{mode}', training everything")
     return backbone
 
 
 class VideoModel(nn.Module):
-    """backbone + head. Với MIL: mỗi clip là 1 snippet -> head nhận (B, 1, D)."""
+    """backbone + head. For MIL: each clip is one snippet -> the head receives (B, 1, D)."""
 
     def __init__(self, backbone, head, mode="cls"):
         super().__init__()
@@ -125,7 +125,7 @@ def _torch_load(path, device="cpu"):
 def save_checkpoint(path, model, cfg, mode="cls", **extra):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    model = getattr(model, "_orig_mod", model)  # bỏ lớp bọc torch.compile nếu có
+    model = getattr(model, "_orig_mod", model)  # unwrap torch.compile if present
     ckpt = {"format": CKPT_FORMAT, "model": cfg["model"]["name"], "mode": mode, "classes": get_class_names(cfg),
             "cfg": cfg, **extra}
     if mode == "cls":
@@ -155,13 +155,13 @@ def save_mil_checkpoint(path, head, cfg, feat_dim, backbone_ckpt=None, head_type
 
 
 def load_backbone(cfg, ckpt=None, device="cpu"):
-    """Backbone (không head) để trích feature: từ cls checkpoint, hoặc pretrained Kinetics nếu ckpt=None."""
+    """Backbone (no head) for feature extraction: from a cls checkpoint, or Kinetics-pretrained if ckpt=None."""
     if ckpt is None:
         backbone, feat_dim = build_model(cfg["model"]["name"], cfg["data"]["num_classes"], pretrained=True)
     else:
         state = _torch_load(ckpt)
         if state.get("mode") != "cls":
-            raise ValueError(f"{ckpt}: cần checkpoint chế độ cls để lấy backbone")
+            raise ValueError(f"{ckpt}: a cls-mode checkpoint is needed to get the backbone")
         model, feat_dim = build_video_model(cfg, "cls", pretrained=False)
         model.load_state_dict(state["state_dict"])
         backbone = model.backbone
@@ -169,14 +169,14 @@ def load_backbone(cfg, ckpt=None, device="cpu"):
 
 
 def load_model(cfg, mode, ckpt, device="cpu", backbone_ckpt=None):
-    """Model end-to-end ở chế độ eval cho evaluate.py / benchmark.py / app."""
+    """End-to-end model in eval mode for evaluate.py / benchmark.py / the app."""
     if ckpt is None:
-        raise ValueError("Cần --ckpt")
+        raise ValueError("--ckpt is required")
     state = _torch_load(ckpt)
     if state.get("mode") != mode:
-        raise ValueError(f"{ckpt} là checkpoint chế độ {state.get('mode')}, không phải {mode}")
+        raise ValueError(f"{ckpt} is a {state.get('mode')}-mode checkpoint, not {mode}")
     if state.get("model") != cfg["model"]["name"]:
-        raise ValueError(f"{ckpt} là của model {state.get('model')}, config là {cfg['model']['name']}")
+        raise ValueError(f"{ckpt} belongs to model {state.get('model')}, the config is {cfg['model']['name']}")
     if mode == "cls":
         model, _ = build_video_model(cfg, "cls", pretrained=False)
         model.load_state_dict(state["state_dict"])

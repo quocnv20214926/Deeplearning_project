@@ -1,13 +1,13 @@
-"""[Owner: TV2] Chuẩn bị RWF-2000 cho đánh giá cross-dataset.
+"""[Owner: TV2] Prepare RWF-2000 for cross-dataset evaluation.
 
-Đọc video .avi, lấy mẫu 1/frame_step frame (mặc định 10, giống bản Kaggle của UCF-Crime),
-resize về size x size (mặc định 64, giống ảnh Kaggle) và lưu PNG theo bố cục giống Kaggle:
-    <dst>/frames/Test/<Fight|NonFight>/<clip>_<chỉ số frame gốc>.png
-rồi ghi <dst>/test_list.csv (video, label, n_frames, fps, ...), Fight=1, NonFight=0.
+Read .avi videos, sample 1/frame_step frames (default 10, like the Kaggle version of UCF-Crime),
+resize to size x size (default 64, like the Kaggle images) and save PNGs in the Kaggle layout:
+    <dst>/frames/Test/<Fight|NonFight>/<clip>_<original frame index>.png
+then write <dst>/test_list.csv (video, label, n_frames, fps, ...), Fight=1, NonFight=0.
 
     python scripts/prepare_rwf2000.py --src data/external/rwf2000_raw --dst data/external/rwf2000
 
-Mặc định chỉ xử lý tập held-out (thư mục 'val' hoặc 'test' của RWF-2000, giữ nguyên chia gốc).
+By default only the held-out set is processed (RWF-2000 'val' or 'test' folder, keeping the original split).
 """
 import argparse
 import csv
@@ -22,7 +22,7 @@ VIDEO_EXT = {".avi", ".mp4", ".mkv", ".mov"}
 
 
 def find_split_dirs(src: Path, names=("val", "test")):
-    """Tìm các thư mục <split>/<Fight|NonFight> (không phân biệt hoa thường)."""
+    """Find the <split>/<Fight|NonFight> folders (case-insensitive)."""
     found = {}
     for d in src.rglob("*"):
         if d.is_dir() and d.name.lower() in names and any((d / c).is_dir() for c in CLASSES):
@@ -31,7 +31,7 @@ def find_split_dirs(src: Path, names=("val", "test")):
 
 
 def safe_name(stem: str) -> str:
-    return re.sub(r"[^A-Za-z0-9\-]+", "-", stem).strip("-")   # bỏ '_' để '_<idx>' tách được
+    return re.sub(r"[^A-Za-z0-9\-]+", "-", stem).strip("-")   # drop '_' so that '_<idx>' can be split off
 
 
 def extract_clip(path: Path, out_dir: Path, name: str, step: int, size: int):
@@ -45,7 +45,7 @@ def extract_clip(path: Path, out_dir: Path, name: str, step: int, size: int):
         if not ok:
             break
         if i % step == 0:
-            fr = cv2.resize(fr, (size, size), interpolation=cv2.INTER_AREA)   # bóp méo như Kaggle (giả định)
+            fr = cv2.resize(fr, (size, size), interpolation=cv2.INTER_AREA)   # squashed like Kaggle (assumed)
             cv2.imwrite(str(out_dir / f"{name}_{i}.png"), fr)
             kept += 1
         i += 1
@@ -55,20 +55,20 @@ def extract_clip(path: Path, out_dir: Path, name: str, step: int, size: int):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", required=True, help="thư mục đã giải nén RWF-2000")
+    ap.add_argument("--src", required=True, help="extracted RWF-2000 folder")
     ap.add_argument("--dst", default="data/external/rwf2000")
     ap.add_argument("--splits", nargs="+", default=["val", "test"],
-                    help="thư mục split cần xử lý (mặc định: val/test = tập held-out)")
+                    help="split folders to process (default: val/test = held-out set)")
     ap.add_argument("--frame_step", type=int, default=10)
     ap.add_argument("--size", type=int, default=64)
-    ap.add_argument("--clip_len", type=int, default=16, help="chỉ để cảnh báo clip quá ngắn")
+    ap.add_argument("--clip_len", type=int, default=16, help="only used to warn about clips that are too short")
     args = ap.parse_args()
 
     src, dst = Path(args.src), Path(args.dst)
     splits = find_split_dirs(src, tuple(s.lower() for s in args.splits))
     if not splits:
-        raise SystemExit(f"Không thấy <{'|'.join(args.splits)}>/Fight|NonFight trong {src}")
-    print("Dùng split:", {k: str(v) for k, v in splits.items()})
+        raise SystemExit(f"No <{'|'.join(args.splits)}>/Fight|NonFight in {src}")
+    print("Using splits:", {k: str(v) for k, v in splits.items()})
 
     rows, bad = [], []
     for split, sdir in splits.items():
@@ -90,7 +90,7 @@ def main():
     names = [r["video"] for r in rows]
     dup = {x for x in names if names.count(x) > 1}
     if dup:
-        raise SystemExit(f"Tên clip trùng sau khi làm sạch: {sorted(dup)[:5]}")
+        raise SystemExit(f"Duplicate clip names after cleaning: {sorted(dup)[:5]}")
 
     dst.mkdir(parents=True, exist_ok=True)
     with open(dst / "test_list.csv", "w", newline="", encoding="utf-8") as f:
@@ -100,13 +100,12 @@ def main():
 
     nf = np.array([r["n_frames"] for r in rows])
     print(f"\nXong: {len(rows)} clip ({sum(r['label'] for r in rows)} Fight) -> {dst/'test_list.csv'}")
-    print(f"Số frame/clip sau lấy mẫu: min={nf.min()} median={int(np.median(nf))} max={nf.max()}")
+    print(f"Frames/clip after sampling: min={nf.min()} median={int(np.median(nf))} max={nf.max()}")
     short = int((nf < args.clip_len).sum())
     if short:
-        print(f"CẢNH BÁO: {short} clip có < {args.clip_len} frame (clip_len) -> evaluate sẽ lặp frame cuối; "
-              f"thống nhất cách xử lý với TV1/TV3.")
+        print(f"WARNING: {short} clips have < {args.clip_len} frames (clip_len) -> TV1's UCFCrimeClips repeats the last frame (same rule for every dataset), nothing else to do.")
     if bad:
-        print(f"Không đọc được {len(bad)} file:", *bad[:5], sep="\n  ")
+        print(f"Could not read {len(bad)} files:", *bad[:5], sep="\n  ")
 
 
 if __name__ == "__main__":

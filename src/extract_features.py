@@ -1,13 +1,13 @@
-"""[Owner: TV3] Trích feature snippet bằng backbone -> data/features/<model>/<split>/<video>.npy
+"""[Owner: TV3] Extract snippet features with a backbone -> data/features/<model>/<split>/<video>.npy
 
     python -m src.extract_features --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_cls.pt
     python -m src.extract_features --config configs/m1_r2plus1d.yaml            # backbone pretrained Kinetics
     python -m src.extract_features --config configs/m3_swin3d.yaml --ckpt weights/swin3d_t_cls.pt --splits test
 
-Mỗi video -> mảng float16 (n_snippet, D): snippet = clip `clip_len` frame KHÔNG chồng lấn, theo thứ tự thời gian
-(snippet i bắt đầu ở frame i*clip_len; snippet cuối căn theo cuối video — giống `UCFCrimeClips` chế độ test).
-Video đã có file được bỏ qua (chạy tiếp được khi phiên Kaggle/Colab bị ngắt); dùng --overwrite để làm lại.
-Ghi kèm meta.json (ckpt, feat_dim, clip_len, stride) cho train_mil.py.
+Each video -> float16 array (n_snippet, D): snippet = NON-overlapping clip of `clip_len` frames, in temporal order
+(snippet i starts at frame i*clip_len; the last snippet is aligned to the video end — same as `UCFCrimeClips` test mode).
+Videos that already have a file are skipped (resumable when a Kaggle/Colab session is interrupted); use --overwrite to redo.
+Also writes meta.json (ckpt, feat_dim, clip_len, stride) for train_mil.py.
 """
 import argparse
 import json
@@ -36,7 +36,7 @@ def extract_split(cfg, backbone, split, out_dir, device, batch_size=64, num_work
     out_dir.mkdir(parents=True, exist_ok=True)
     videos = limit_per_class(read_split(cfg, split), limit_videos)
     todo = [v for v in videos if overwrite or not (out_dir / f"{v[0]}.npy").exists()]
-    print(f"[{split}] {len(videos)} video, cần trích {len(todo)}", flush=True)
+    print(f"[{split}] {len(videos)} videos, {len(todo)} to extract", flush=True)
     if not todo:
         return 0
     clip_len = cfg["data"]["clip_len"]
@@ -45,7 +45,7 @@ def extract_split(cfg, backbone, split, out_dir, device, batch_size=64, num_work
     loader = DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=num_workers,
                         pin_memory=device.startswith("cuda"))
     video_of = [v for v, _, _ in ds.items]
-    # số clip của từng video (items xếp liền nhau theo video)
+    # number of clips per video (items are contiguous per video)
     remaining = {}
     for v in video_of:
         remaining[v] = remaining.get(v, 0) + 1
@@ -65,17 +65,17 @@ def extract_split(cfg, backbone, split, out_dir, device, batch_size=64, num_work
                 if done % 50 == 0 or done == len(todo):
                     print(f"  [{split}] {done}/{len(todo)} video | {pos} snippet | "
                           f"{pos / (time.time() - t0):.0f} snippet/s", flush=True)
-    assert not buf, f"Còn video chưa ghi: {list(buf)[:3]}"
+    assert not buf, f"Videos not written: {list(buf)[:3]}"
     return done
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
-    ap.add_argument("--ckpt", help="checkpoint chế độ cls; bỏ trống = backbone pretrained Kinetics")
+    ap.add_argument("--ckpt", help="cls-mode checkpoint; empty = Kinetics-pretrained backbone")
     ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
     ap.add_argument("--splits", nargs="+", default=["train", "val", "test"])
-    ap.add_argument("--out_root", help="mặc định data/features")
+    ap.add_argument("--out_root", help="default data/features")
     ap.add_argument("--batch_size", type=int, default=64)
     ap.add_argument("--num_workers", type=int)
     ap.add_argument("--limit_videos", type=int, default=0)
@@ -93,7 +93,7 @@ def main():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
         old_ckpt = portable_ckpt_path(old.get("ckpt"))
         if old_ckpt != ckpt:
-            raise SystemExit(f"{out} đang chứa feature từ ckpt={old.get('ckpt')}. Dùng --overwrite hoặc --out_root khác.")
+            raise SystemExit(f"{out} already holds features from ckpt={old.get('ckpt')}. Use --overwrite or another --out_root.")
     backbone, feat_dim = load_backbone(cfg, args.ckpt, device)
     meta = {"model": cfg["model"]["name"], "ckpt": ckpt, "feat_dim": feat_dim, "clip_len": cfg["data"]["clip_len"],
             "stride": cfg["data"]["clip_len"], "input_size": cfg["data"]["input_size"], "dtype": "float16"}

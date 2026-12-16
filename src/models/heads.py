@@ -1,10 +1,10 @@
-"""[Owner: TV3] Head dùng chung cho mọi backbone."""
+"""[Owner: TV3] Heads shared by all backbones."""
 import torch
 import torch.nn as nn
 
 
 class ClsHead(nn.Module):
-    """Chế độ (a): phân loại 14 lớp. score bất thường = 1 - softmax[normal]."""
+    """Mode (a): 14-class classification. Anomaly score = 1 - softmax[normal]."""
 
     def __init__(self, feat_dim, num_classes=14, p=0.5):
         super().__init__()
@@ -15,7 +15,7 @@ class ClsHead(nn.Module):
 
 
 class MILHead(nn.Module):
-    """Chế độ (b): chấm điểm bất thường cho từng segment (Sultani et al. 2018)."""
+    """Mode (b): anomaly score per segment (Sultani et al. 2018)."""
 
     def __init__(self, feat_dim, p=0.6):
         super().__init__()
@@ -29,9 +29,9 @@ class MILHead(nn.Module):
 
 
 class RTFMMILHead(nn.Module):
-    """Chế độ (b) nâng cao (kiểu RTFM, Tian et al. ICCV 2021):
+    """Mode (b), advanced (RTFM-style, Tian et al. ICCV 2021):
     Multi-scale dilated 1D Temporal Conv (dilation 1, 2, 4) + residual + scoring head.
-    Tương thích cả chuỗi (B, S, D) lẫn suy luận online 1 snippet (B, 1, D).
+    Works on whole sequences (B, S, D) and on online single-snippet inference (B, 1, D).
     """
 
     def __init__(self, feat_dim, hidden_dim=512, p=0.6):
@@ -72,10 +72,10 @@ class RTFMMILHead(nn.Module):
 
 
 def build_mil_head(feat_dim, head_type="mlp", p=0.6, hidden_dim=512):
-    """Tạo MIL head theo tên ('mlp' = Sultani mặc định, 'rtfm' = Temporal Conv)."""
+    """Build a MIL head by name ('mlp' = default Sultani, 'rtfm' = temporal conv)."""
     kind = (head_type or "mlp").lower()
     if kind in ("mlp", "sultani"):
         return MILHead(feat_dim, p=p)
     if kind == "rtfm":
         return RTFMMILHead(feat_dim, hidden_dim=hidden_dim, p=p)
-    raise ValueError(f"head_type không hợp lệ: {head_type!r} (chọn 'mlp' hoặc 'rtfm')")
+    raise ValueError(f"Invalid head_type: {head_type!r} (choose 'mlp' or 'rtfm')")

@@ -1,10 +1,10 @@
-"""[Owner: TV3] Giải thích mô hình (Tuần 6): 3D Grad-CAM cho 3D-CNN & Token Grad-CAM cho Video Swin-T.
+"""[Owner: TV3] Model explainability (week 6): 3D Grad-CAM for 3D-CNNs & token Grad-CAM for Video Swin-T.
 
-Hỗ trợ cả 2 chế độ checkpoint (`cls` và `mil`) trên:
-- Video MP4/AVI bất kỳ (vd video mẫu Abuse002_x264.mp4 trên máy local)
-- Thư mục ảnh PNG của UCF-Crime Test (trên Kaggle để tạo ca đúng/sai: TP, TN, FP, FN)
+Supports both checkpoint modes (`cls` and `mil`) on:
+- any MP4/AVI video (e.g. the sample video Abuse002_x264.mp4 on a local machine)
+- a folder of UCF-Crime Test PNG images (on Kaggle, to produce correct/incorrect cases: TP, TN, FP, FN)
 
-Ví dụ:
+Examples:
     python -m src.explain --config configs/m3_swin3d.yaml --ckpt weights/swin3d_t_cls.pt \\
         --mode cls --video Abuse002_x264.mp4 --out_dir results/figures/explain
     python -m src.explain --config configs/m3_swin3d.yaml --ckpt weights/swin3d_t_mil.pt \\
@@ -29,7 +29,7 @@ from src.utils.model_io import load_model
 
 
 def _find_target_layer(backbone, model_name: str):
-    """Chọn lớp đặc trưng không-thời gian cuối cùng cho từng họ backbone."""
+    """Pick the last spatio-temporal feature layer for each backbone family."""
     name = (model_name or "").lower()
     if name == "swin3d_t":
         return backbone.net.norm, "bthwc"
@@ -39,18 +39,18 @@ def _find_target_layer(backbone, model_name: str):
         return backbone.net.blocks[-2], "bcthw"
     if name == "mobilenet_gru":
         return backbone.cnn, "btchw"
-    # Fallback: tìm Conv3d cuối cùng
+    # Fallback: find the last Conv3d
     last_conv = None
     for m in backbone.modules():
         if isinstance(m, torch.nn.Conv3d):
             last_conv = m
     if last_conv is None:
-        raise ValueError(f"Không tìm thấy target layer cho backbone {model_name!r}")
+        raise ValueError(f"No target layer found for backbone {model_name!r}")
     return last_conv, "bcthw"
 
 
 class GradCAM3D:
-    """3D Grad-CAM & Swin3D Spatio-Temporal Token Grad-CAM cho VideoModel (cls hoặc mil)."""
+    """3D Grad-CAM & Swin3D spatio-temporal token Grad-CAM for VideoModel (cls or mil)."""
 
     def __init__(self, model, model_name: str, mode: str = "cls"):
         self.model = model
@@ -82,7 +82,7 @@ class GradCAM3D:
         self.close()
 
     def generate(self, clip_tensor: torch.Tensor, target_class=None):
-        """clip_tensor: (1, 3, T, H, W) đã chuẩn hoá -> dict(cam, temporal_importance, score, ...)."""
+        """clip_tensor: (1, 3, T, H, W) normalised -> dict(cam, temporal_importance, score, ...)."""
         self.model.eval()
         self.model.zero_grad(set_to_none=True)
         x = clip_tensor.detach().clone().requires_grad_(True)
@@ -98,7 +98,7 @@ class GradCAM3D:
             if target_class is not None:
                 target = out[0, int(target_class)]
             else:
-                # Log-odds của anomaly so với Normal: đồng biến với 1 - P(Normal), tránh bão hoà gradient
+                # Log-odds of anomaly vs Normal: monotonic in 1 - P(Normal), avoids gradient saturation
                 target = torch.logsumexp(out[0, 1:], dim=0) - out[0, 0]
         else:
             logit = out.reshape(-1)[0]
@@ -109,7 +109,7 @@ class GradCAM3D:
 
         target.backward()
         if self._act is None or self._grad is None:
-            raise RuntimeError("Hook không bắt được activation/gradient; kiểm tra requires_grad của backbone")
+            raise RuntimeError("Hooks captured no activation/gradient; check requires_grad of the backbone")
 
         act = self._act.detach().float()
         grad = self._grad.detach().float()
@@ -156,7 +156,7 @@ class GradCAM3D:
 
 
 def overlay_heatmap(frame_rgb: np.ndarray, cam_2d: np.ndarray, alpha: float = 0.48) -> np.ndarray:
-    """Phủ heatmap JET lên ảnh RGB uint8."""
+    """Overlay a JET heatmap on an RGB uint8 image."""
     h, w = frame_rgb.shape[:2]
     cam_resized = cv2.resize(np.clip(cam_2d, 0.0, 1.0).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
     heat_bgr = cv2.applyColorMap(np.uint8(255 * cam_resized), cv2.COLORMAP_JET)
@@ -166,10 +166,10 @@ def overlay_heatmap(frame_rgb: np.ndarray, cam_2d: np.ndarray, alpha: float = 0.
 
 
 def read_video_sampled(video_path: Path, frame_step: int = 10):
-    """Đọc video MP4/AVI, lấy mẫu 1/frame_step frame (RGB uint8) + FPS gốc."""
+    """Read an MP4/AVI video, sample 1/frame_step frames (RGB uint8) + original FPS."""
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
-        raise FileNotFoundError(f"Không mở được video: {video_path}")
+        raise FileNotFoundError(f"Cannot open video: {video_path}")
     fps = float(cap.get(cv2.CAP_PROP_FPS) or 30.0)
     frames, raw_indices = [], []
     idx = 0
@@ -183,15 +183,15 @@ def read_video_sampled(video_path: Path, frame_step: int = 10):
         idx += 1
     cap.release()
     if not frames:
-        raise ValueError(f"Video rỗng: {video_path}")
+        raise ValueError(f"Empty video: {video_path}")
     return np.stack(frames), np.asarray(raw_indices), fps
 
 
 def read_frames_dir(frames_dir: Path, video_prefix: str = None, frame_step: int = 10):
-    """Đọc chuỗi ảnh PNG UCF-Crime (Test/<Class>/<Video>_*.png) theo đúng thứ tự frame."""
+    """Read a UCF-Crime PNG sequence (Test/<Class>/<Video>_*.png) in frame order."""
     paths = sorted(frames_dir.glob(f"{video_prefix}_*.png" if video_prefix else "*.png"))
     if not paths:
-        raise FileNotFoundError(f"Không thấy ảnh PNG trong {frames_dir} (prefix={video_prefix!r})")
+        raise FileNotFoundError(f"No PNG images in {frames_dir} (prefix={video_prefix!r})")
     pairs = []
     for p in paths:
         _, _, idx_str = p.stem.rpartition("_")
@@ -208,7 +208,7 @@ def _clip_indices(start: int, clip_len: int, n: int) -> np.ndarray:
 
 @torch.no_grad()
 def score_all_clips(model, frames_rgb: np.ndarray, cfg: dict, mode: str, device: str):
-    """Chấm điểm toàn bộ cửa sổ trượt trên chuỗi frame đã lấy mẫu."""
+    """Score every sliding window over the sampled frame sequence."""
     transform = build_eval_transform(cfg)
     clip_len = int(cfg["data"]["clip_len"])
     stride = int(cfg["data"].get("clip_stride", 8))
@@ -246,61 +246,61 @@ def save_explain_figure(
     gt_intervals_sec=None,
     num_panels: int = 6,
 ):
-    """Vẽ hình giải thích chất lượng báo cáo (timeline + ảnh gốc + Grad-CAM overlay + đối chiếu)."""
+    """Draw a report-quality explanation figure (timeline + original frames + Grad-CAM overlay + contrast)."""
     has_low = low_frames is not None and low_res is not None
     n_rows = 4 if has_low else 3
     fig = plt.figure(figsize=(3.0 * num_panels, 2.75 * n_rows + 1.0), dpi=160)
     gs = fig.add_gridspec(n_rows, num_panels, height_ratios=[1.15] + [1.0] * (n_rows - 1), hspace=0.35, wspace=0.08)
 
-    # Hàng 0: Biểu đồ anomaly score theo thời gian
+    # Row 0: anomaly score over time
     ax_t = fig.add_subplot(gs[0, :])
     ax_t.plot(times_sec, clip_scores, color="#1f77b4", lw=2.0, marker="o", ms=3.5, label="Anomaly score")
-    ax_t.axhline(threshold, color="#d62728", ls="--", lw=1.3, label=f"Ngưỡng cảnh báo ({threshold:.2f})")
-    ax_t.axvspan(peak_time_range[0], peak_time_range[1], color="#ff7f0e", alpha=0.25, label="Đoạn đỉnh bất thường")
+    ax_t.axhline(threshold, color="#d62728", ls="--", lw=1.3, label=f"Alert threshold ({threshold:.2f})")
+    ax_t.axvspan(peak_time_range[0], peak_time_range[1], color="#ff7f0e", alpha=0.25, label="Peak anomaly segment")
     if has_low and low_time_range is not None:
-        ax_t.axvspan(low_time_range[0], low_time_range[1], color="#2ca02c", alpha=0.20, label="Đoạn điểm thấp (đối chiếu)")
+        ax_t.axvspan(low_time_range[0], low_time_range[1], color="#2ca02c", alpha=0.20, label="Low-score segment (contrast)")
     if gt_intervals_sec:
         for k, (a, b) in enumerate(gt_intervals_sec):
-            ax_t.axvspan(a, b, color="#d62728", alpha=0.14, label="Ground truth bất thường" if k == 0 else None)
+            ax_t.axvspan(a, b, color="#d62728", alpha=0.14, label="Ground-truth anomaly" if k == 0 else None)
     ax_t.set_ylim(-0.04, 1.06)
-    ax_t.set_xlabel("Thời gian (giây)")
-    ax_t.set_ylabel("Điểm bất thường")
+    ax_t.set_xlabel("Time (s)")
+    ax_t.set_ylabel("Anomaly score")
     ax_t.set_title(title, fontsize=12, fontweight="bold")
     ax_t.grid(alpha=0.3)
     ax_t.legend(loc="upper right", fontsize=8.5, ncol=3)
 
     pick = np.linspace(0, len(peak_frames) - 1, num_panels).round().astype(int)
 
-    # Hàng 1: Ảnh gốc của clip đỉnh bất thường
+    # Row 1: original frames of the peak clip
     for col, fi in enumerate(pick):
         ax = fig.add_subplot(gs[1, col])
         ax.imshow(peak_frames[fi])
         ax.axis("off")
         if col == 0:
-            ax.set_title(f"Ảnh gốc (đỉnh {peak_time_range[0]:.1f}–{peak_time_range[1]:.1f}s)\n"
+            ax.set_title(f"Original (peak {peak_time_range[0]:.1f}–{peak_time_range[1]:.1f}s)\n"
                          f"score={peak_res['score']:.3f} ({peak_res['pred_class']})", fontsize=8.5, loc="left")
         else:
             ax.set_title(f"t+{fi}", fontsize=8.5)
 
-    # Hàng 2: Grad-CAM / Swin Attention overlay trên clip đỉnh bất thường
+    # Row 2: Grad-CAM / Swin attention overlay on the peak clip
     for col, fi in enumerate(pick):
         ax = fig.add_subplot(gs[2, col])
         ax.imshow(overlay_heatmap(peak_frames[fi], peak_res["cam"][fi]))
         ax.axis("off")
         imp = peak_res["temporal_importance"][fi] * 100.0
         if col == 0:
-            ax.set_title(f"Grad-CAM / Attention (đỉnh)\nTrọng số t={imp:.1f}%", fontsize=8.5, loc="left")
+            ax.set_title(f"Grad-CAM / Attention (peak)\nTemporal weight={imp:.1f}%", fontsize=8.5, loc="left")
         else:
             ax.set_title(f"w={imp:.1f}%", fontsize=8.5)
 
-    # Hàng 3 (tuỳ chọn): Đối chiếu clip bình thường / điểm thấp nhất
+    # Row 3 (optional): contrast with the normal / lowest-score clip
     if has_low:
         for col, fi in enumerate(pick):
             ax = fig.add_subplot(gs[3, col])
             ax.imshow(overlay_heatmap(low_frames[fi], low_res["cam"][fi]))
             ax.axis("off")
             if col == 0:
-                ax.set_title(f"Đối chiếu (điểm thấp {low_time_range[0]:.1f}–{low_time_range[1]:.1f}s)\n"
+                ax.set_title(f"Contrast (low score {low_time_range[0]:.1f}–{low_time_range[1]:.1f}s)\n"
                              f"score={low_res['score']:.3f} ({low_res['pred_class']})", fontsize=8.5, loc="left")
             else:
                 ax.set_title(f"t+{fi}", fontsize=8.5)
@@ -325,7 +325,7 @@ def explain_video_file(
     gt_intervals_sec=None,
     tag: str = None,
 ):
-    """Pipeline giải thích hoàn chỉnh 1 video -> ảnh trực quan + JSON tóm tắt."""
+    """Full explanation pipeline for one video -> visual figure + JSON summary."""
     frame_step = int(cfg["data"].get("frame_step", 10))
     clip_len = int(cfg["data"]["clip_len"])
     if video_path is not None:
@@ -335,10 +335,10 @@ def explain_video_file(
         frames, raw_idx, fps = read_frames_dir(Path(frames_dir), video_prefix=video_prefix, frame_step=frame_step)
         stem = tag or (video_prefix or Path(frames_dir).name)
     else:
-        raise ValueError("Cần truyền --video hoặc --frames_dir")
+        raise ValueError("Pass --video or --frames_dir")
 
     model = load_model(cfg, mode, ckpt, device)
-    # Bật gradient cho backbone để Grad-CAM hoạt động kể cả khi checkpoint được freeze trước đó
+    # Enable gradients on the backbone so Grad-CAM works even if the checkpoint was frozen before
     for p in model.parameters():
         p.requires_grad_(True)
 
@@ -400,7 +400,7 @@ def explain_video_file(
     }
     meta_path = out_dir / f"{stem}_{cfg['model']['name']}_{mode}_explain.json"
     meta_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Đã tạo hình giải thích -> {fig_path} (peak={peak_res['score']:.3f}, pred={peak_res['pred_class']})")
+    print(f"Saved explanation figure -> {fig_path} (peak={peak_res['score']:.3f}, pred={peak_res['pred_class']})")
     return fig_path, summary
 
 
@@ -409,10 +409,10 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--ckpt", required=True)
     ap.add_argument("--mode", choices=["cls", "mil"], default="cls")
-    ap.add_argument("--video", help="đường dẫn file video (.mp4/.avi)")
-    ap.add_argument("--frames_dir", help="thư mục ảnh PNG UCF-Crime")
-    ap.add_argument("--video_prefix", help="tên video trong frames_dir (vd Arson011_x264)")
-    ap.add_argument("--tag", help="tên file đầu ra")
+    ap.add_argument("--video", help="path to a video file (.mp4/.avi)")
+    ap.add_argument("--frames_dir", help="folder of UCF-Crime PNG images")
+    ap.add_argument("--video_prefix", help="video name inside frames_dir (e.g. Arson011_x264)")
+    ap.add_argument("--tag", help="output file name")
     ap.add_argument("--threshold", type=float, default=0.5)
     ap.add_argument("--num_panels", type=int, default=6)
     ap.add_argument("--out_dir", default="results/figures/explain")

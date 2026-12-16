@@ -1,5 +1,5 @@
-"""[Owner: TV4] Giao diện: chọn nguồn (upload/webcam/RTSP), chọn model, ngưỡng;
-hiển thị video + biểu đồ score realtime + bảng sự kiện.
+"""[Owner: TV4] UI: choose source (upload/webcam/RTSP), model and threshold;
+show video + real-time score chart + event table.
     streamlit run app/streamlit_app.py
 """
 
