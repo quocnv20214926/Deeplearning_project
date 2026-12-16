@@ -251,6 +251,9 @@ def test_rtfm_head_loss_and_sweep(pipeline):
         tmp / "sweep_w", tmp / "sweep_res", iterations=15,
     )
     assert len(rows) == 2 and csv_path.exists() and json_path.exists()
+    # chọn cấu hình chỉ theo val (không dùng test) -> hàng đầu có val_video_auc lớn nhất
+    assert rows[0]["val_video_auc"] == max(r["val_video_auc"] for r in rows)
+    assert all(r["selected_by"] == "val_video_auc" for r in rows)
     rtfm_row = next(r for r in rows if r["head"] == "rtfm")
     loaded = load_model(cfg, "mil", rtfm_row["ckpt"], "cpu")
     out = loaded(torch.randn(2, 3, 16, 32, 32))
@@ -295,6 +298,10 @@ def test_select_threshold_calibration():
     assert rep["normal_videos_used"] == 6
     assert 0.0 <= rep["recommended_for_app"]["threshold"] <= 1.0
     assert len(rep["table"]) == 4
+    assert rep["recommended_for_app"]["target_normal_fpr"] == 0.05  # mục tiêu gần app_target=0.01 nhất
+    rep10 = calibrate_thresholds(scores, vclass, targets=(0.05, 0.10), smooth_windows=(1, 3), app_target=0.10)
+    assert rep10["recommended_for_app"]["target_normal_fpr"] == 0.10
+    assert rep10["recommended_for_app"]["smooth_window"] == 3
 
 
 @pytest.mark.parametrize("cfg_file,mode", [

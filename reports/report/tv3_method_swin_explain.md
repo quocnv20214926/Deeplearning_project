@@ -80,18 +80,38 @@ trong đó hạng tử thứ nhất ép đoạn bất thường nhất trong vid
 
 ![So sánh AUC theo từng lớp bất thường](../../results/figures/tv3_per_class_auc.png)
 
-### 2.4. Bảng tổng hợp thí nghiệm Ablation (Tuần 4–5)
-*(Framework đã cài đặt đầy đủ trong `scripts/tune_mil.py` và `notebooks/kaggle_tv3_train.ipynb` mục E — điền số liệu sau khi chạy trên Kaggle GPU.)*
+### 2.4. Thí nghiệm Ablation (Tuần 4–5)
+Mọi cấu hình MIL được **chọn theo `val_video_auc`** (161 video val, không có nhãn frame); số trên test chỉ để báo cáo, không dùng để chọn mô hình hay siêu tham số.
 
-| Thí nghiệm | Biến thể | Frame AUC | Normal FPR@0.5 | FPR@TPR90 | Ghi chú |
-|---|---|---:|---:|---:|---|
-| Chiến lược fine-tune Swin-T | Frozen K400 (`mil`) | *[chạy mục E2]* | — | — | So sánh với backbone đã fine-tune |
-| Chiến lược fine-tune Swin-T | Partial (stage 3–4 + LS 0.1) | *[chạy mục E2]* | — | — | Giảm overfitting `cls` |
-| Chiến lược fine-tune Swin-T | Full (`cls` / `mil`) | **0.7728 / 0.7885** | 0.1084 / 0.0488 | 0.5242 / 0.5003 | Đã hoàn thành |
-| Kiến trúc MIL Head | MLP (Sultani, S=32) | **0.7885** | 0.0488 | 0.5003 | Đã hoàn thành |
-| Kiến trúc MIL Head | MLP (S=64) | *[chạy mục E1]* | — | — | Ablation số segment 32 vs 64 |
-| Kiến trúc MIL Head | RTFM (TempConv + Top-k, S=32) | *[chạy mục E1]* | — | — | Ngữ cảnh thời gian đa thang |
-| Kiến trúc MIL Head | RTFM (TempConv + Top-k, S=64) | *[chạy mục E1]* | — | — | Kết hợp RTFM + 64 segment |
+**(a) Chiến lược fine-tune backbone Swin-T** (cùng giao thức, cùng MIL head MLP S=32):
+
+| Backbone Swin-T | Chế độ | Frame AUC ↑ | FPR@0.5 ↓ | Normal FPR@0.5 ↓ | Acc 14 lớp |
+|---|---|---:|---:|---:|---:|
+| Frozen K400 (không fine-tune) | `mil` | 0.7539 | **0.0995** | **0.0199** | – |
+| Full fine-tune (epoch 4) | `mil` | **0.7885** | 0.1921 | 0.0488 | – |
+| Full fine-tune (epoch 4) | `cls` | 0.7728 | 0.2841 | 0.1084 | **0.586** |
+| Partial (stage 3–4) + label smoothing 0.1 (epoch 4) | `cls` | **0.7841** | 0.3450 | 0.1097 | 0.559 |
+
+- **Fine-tune có ích cho Swin-T:** MIL trên feature đã fine-tune hơn feature K400 đóng băng **+3.5 điểm AUC** (0.754 → 0.789), trái với R(2+1)D-18 nơi feature K400 đóng băng đã đạt 0.783. Feature K400 của Swin cho điểm "mềm" (ít báo động giả ở ngưỡng 0.5) nhưng xếp hạng frame kém hơn.
+- **Partial fine-tune + label smoothing giảm overfitting ở chế độ `cls`:** AUC test tăng **+1.1 điểm** (0.773 → 0.784), val clip AUC đỉnh 0.946 (so với 0.936 khi full fine-tune); train accuracy tăng chậm hơn (97.7% ở epoch 4 so với 98.3%). Đổi lại FPR ở ngưỡng cố định 0.5 cao hơn do label smoothing làm phân bố điểm dịch lên — một lần nữa cho thấy cần hiệu chuẩn ngưỡng theo từng mô hình (Mục 3).
+
+**(b) Kiến trúc MIL head, số segment, optimizer & regularization** (feature Swin-T full fine-tune, 3.000 bước, xếp theo val):
+
+| Cấu hình MIL | Head | S | top-k | Optimizer, lr | λ_sparse | Val video AUC ↑ | Test frame AUC | Normal FPR@0.5 |
+|---|---|---:|---:|---|---:|---:|---:|---:|
+| **mlp_s32_adamw_5e-4** *(chọn)* | MLP | 32 | – | AdamW 5e-4 | 8e-5 | **0.9617** | 0.7887 | **0.0384** |
+| mlp_s32_adagrad_1e-3 (Sultani gốc) | MLP | 32 | – | Adagrad 1e-3 | 8e-5 | 0.9611 | 0.7885 | 0.0488 |
+| rtfm_s32_k3_adamw_1e-4 | RTFM | 32 | 3 | AdamW 1e-4 | 8e-5 | 0.9610 | **0.7913** | 0.0753 |
+| mlp_s32_sparse_high | MLP | 32 | – | Adagrad 1e-3 | 8e-4 | 0.9606 | 0.7885 | 0.0403 |
+| rtfm_s32_k3_sparse_high | RTFM | 32 | 3 | AdamW 5e-4 | 8e-4 | 0.9606 | 0.7691 | 0.0591 |
+| mlp_s64_adagrad_1e-3 | MLP | 64 | – | Adagrad 1e-3 | 8e-5 | 0.9577 | 0.7885 | 0.0404 |
+| rtfm_s64_k6_adamw_5e-4 | RTFM | 64 | 6 | AdamW 5e-4 | 8e-5 | 0.9562 | 0.7703 | 0.0547 |
+| rtfm_s32_k3_adamw_5e-4 | RTFM | 32 | 3 | AdamW 5e-4 | 8e-5 | 0.9552 | 0.7619 | 0.0917 |
+
+- **RTFM không vượt MLP một cách nhất quán:** cấu hình RTFM tốt nhất (lr 1e-4) có test AUC cao nhất (0.791) nhưng val ngang MLP (0.9610 so với 0.9617), và RTFM **rất nhạy với lr** (0.762–0.791) trong khi MLP ổn định quanh 0.788–0.789. RTFM cũng báo động giả trên video Normal nhiều hơn (Normal FPR@0.5 = 5.5–9.2% so với 3.8–4.9%). Với feature 64×64 @ 3 fps, ngữ cảnh thời gian của temporal conv chưa bù được độ nhiễu của feature.
+- **32 hay 64 segment:** không khác biệt với MLP (0.7885 cả hai), RTFM kém đi khi tăng lên 64 → giữ **S=32** như Sultani.
+- **Optimizer / regularization:** AdamW 5e-4 cho val cao nhất và Normal FPR thấp nhất (3.84%); tăng λ_sparse ×10 không cải thiện AUC.
+- **Mô hình MIL cuối cùng (chọn theo val):** `swin3d_t_mlp_s32_adamw_5e-4` — test frame AUC **0.7887**, Normal FPR@0.5 **3.84%** (`weights/swin3d_t_mil_best.pt`). Các khác biệt AUC giữa các cấu hình MLP (≤ 0.0003) nằm trong sai số; kiểm định bootstrap theo video thuộc phần đánh giá chung (TV2).
 
 ---
 
