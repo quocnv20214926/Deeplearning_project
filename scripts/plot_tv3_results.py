@@ -150,23 +150,24 @@ def plot_threshold_tradeoff():
         faph = [r.get("test", r["calibration"])["false_alerts_per_hour"] for r in rows]
         thrs = [r["threshold"] for r in rows]
         c = colors.get(tag, "#2ca02c")
-        lb = labels.get(tag, tag)
+        split = report.get("calibration_split", "val")
+        lb = labels.get(tag, tag) + (" (val-calibrated)" if split == "val" else " (test diagnostic)")
 
         axes[0].plot(fprs, tprs, "o-", lw=2.2, color=c, label=lb)
         for xf, yt, th in zip(fprs, tprs, thrs):
-            axes[0].annotate(f"τ={th:.2f}", (xf, yt), textcoords="offset points", xytext=(4, 5), fontsize=8, color=c)
+            axes[0].annotate(f"τ={th:.2f}" if th >= 0.01 else f"τ={th:.0e}", (xf, yt), textcoords="offset points", xytext=(4, 5), fontsize=8, color=c)
 
         axes[1].plot(fprs, faph, "s-", lw=2.2, color=c, label=lb)
         for xf, ya, th in zip(fprs, faph, thrs):
             axes[1].annotate(f"{ya:.1f}/h", (xf, ya), textcoords="offset points", xytext=(4, 5), fontsize=8, color=c)
 
-    axes[0].set_xlabel("Target normal-video FPR (%)")
-    axes[0].set_ylabel("Frame-level TPR (%)")
+    axes[0].set_xlabel("Target normal-video FPR on the calibration set (%)")
+    axes[0].set_ylabel("Frame-level TPR on test (%)")
     axes[0].set_title("Sensitivity (TPR) vs target normal FPR (smooth=3)", fontweight="bold")
     axes[0].grid(alpha=0.3)
     axes[0].legend()
 
-    axes[1].set_xlabel("Target normal-video FPR (%)")
+    axes[1].set_xlabel("Target normal-video FPR on the calibration set (%)")
     axes[1].set_ylabel("False alarms / hour (with hysteresis)")
     axes[1].set_title("False alarms per hour on normal CCTV (matches TV4 app)", fontweight="bold")
     axes[1].grid(alpha=0.3)

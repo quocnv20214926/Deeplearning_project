@@ -95,7 +95,7 @@
 
 **Week 5**
 - [x] Tune the best model (lr, 32 vs 64 segments, λ_sparse; partial fine-tuning + label smoothing 0.1: Swin `cls` 0.7728 → 0.7841)
-- [x] Choose the **alert threshold** for a target FPR → handed to TV4 (`src/select_threshold.py`, `results/tables/thresholds.json`; calibrated on the 80 Normal val videos, recommended target 1% normal FPR with smoothing 3 + hysteresis; re-run for the val-selected head with `notebooks/kaggle_tv3_recalibrate.ipynb`)
+- [x] Choose the **alert threshold** for a target FPR → handed to TV4 (`src/select_threshold.py`, `results/tables/thresholds.json`: calibrated on the 80 Normal val videos for the val-selected MIL head; recommended 1% target + smoothing 3 + hysteresis → test normal FPR 8.5%, 82% of anomalous videos alerted, 3.3 false alarms/hour)
 
 **Week 6**
 - [x] Explainability: Grad-CAM (3D-CNN) / attention maps (Swin) for correct & incorrect cases (`src/explain.py`, `notebooks/05_explainability.ipynb`, TP/FN/FP/TN figures in `results/figures/explain/`)

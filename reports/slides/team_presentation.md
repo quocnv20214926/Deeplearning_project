@@ -88,7 +88,8 @@ paginate: true
 
 - Threshold calibration (`src/select_threshold.py`) matches the app's **moving average (`sw=3`) + hysteresis (`trigger=3`)** in `app/alerts.py`.
 - **Leak-free:** thresholds are chosen on the **80 Normal val videos**, verified once on the 290 test videos (false alarms/hour, video TPR).
-- Swin-T MIL scores are bimodal → loose targets transfer badly; recommended: **1% val target + smoothing 3 + hysteresis**.
+- Recommended: **1% val target + smoothing 3 + hysteresis** → test normal FPR **8.5%**, **82%** of anomalous videos alerted, **3.3 false alarms/hour**.
+- MIL scores are saturated (≈ 0 or 1): thresholds collapse near 0 and the val → test transfer is loose (1% → 8.5%) — limitation, only 80 Normal val videos.
 - **Deployment conclusion:** no shared hard 0.5 threshold — the app reads a per-model threshold from `results/tables/thresholds.json`.
 
 ![Alert threshold trade-off](../../results/figures/tv3_threshold_tradeoff.png)

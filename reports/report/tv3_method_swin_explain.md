@@ -124,14 +124,23 @@ All MIL configurations are **selected on `val_video_auc`** (161 val videos witho
 
 `src/select_threshold.py` calibrates thresholds jointly with the application's post-processing (`moving_average` + `HysteresisAlert` in `app/alerts.py`: `trigger_count=3`, `low_margin=0.1`, `cooldown=5s`) and writes the result to `results/tables/thresholds.json`.
 
-**Leak-free protocol:** for every target normal FPR (1%, 2%, 5%, 10%) and smoothing window (1, 3), the threshold is chosen on the **80 Normal videos of the val set** (~5.7 hours of CCTV), then verified once on the 290 test videos (~6.0 hours of Normal footage), reporting normal-video FPR, video-level TPR (with hysteresis) and false alarms per hour.
+**Leak-free protocol:** for every target normal FPR (1%, 2%, 5%, 10%) and smoothing window (1, 3), the threshold is chosen on the **80 Normal videos of the val set** (~5.7 hours of CCTV), then verified once on the 290 test videos (~6.0 hours of Normal footage, 140 anomalous videos), reporting the frame-level normal FPR, the share of anomalous videos that trigger an alert (with hysteresis) and false alarms per hour.
 
-*(Table for the val-selected MIL head `swin3d_t_mlp_s32_adamw_5e-4`: filled in from `results/tables/swin3d_t_mil_thresholds.json` after running `notebooks/kaggle_tv3_recalibrate.ipynb`.)*
+**Val-selected MIL head `swin3d_t_mlp_s32_adamw_5e-4`, smoothing window 3:**
+
+| Target normal FPR (val) | Threshold τ | Val normal FPR | Val false alarms/h | Test normal FPR | Test frame TPR | Test anomalous videos alerted | Test false alarms/h |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| **1%** *(recommended)* | **5×10⁻⁶** | 1.0% | 1.06 | **8.5%** | 71.8% | **82.1%** | **3.33** |
+| 2% | < 10⁻⁶ | 2.0% | 1.94 | 10.3% | 74.7% | 83.6% | 4.16 |
+| 5% | < 10⁻⁶ | 5.0% | 4.59 | 23.3% | 86.0% | 92.1% | 7.32 |
+| 10% | < 10⁻⁶ | 10.0% | 6.35 | 35.2% | 93.2% | 96.4% | 11.47 |
+
+*(Without smoothing, the 1% target gives the same test normal FPR of 8.4% with 2.16 false alarms/hour but alerts on 77.9% of anomalous videos.)*
 
 **Findings for deployment:**
-- The fine-tuned Swin-T MIL head produces a strongly **bimodal** score distribution (close to 0 or 1). Thresholds for loose targets (5–10% normal FPR on val) therefore collapse to values near 0 and, when transferred to test, inflate the normal-video FPR to over 20%. A threshold calibrated at a **strict 1% val target** transfers much better (≈ 7–8% normal FPR on test), so the recommended setting for the app is **target 1% + smoothing 3 + hysteresis** (`--app_target 0.01`, the new default).
-- The R(2+1)D K400 MIL head (frozen backbone) has a much softer score distribution. **A single hard 0.5 threshold cannot be shared by all models** — the TV4 app should read a per-model calibrated threshold from `results/tables/thresholds.json`.
-- With only 80 Normal val videos, the calibration is coarse; the val → test gap should be reported as a limitation.
+- **Saturated scores:** the val-selected MIL head outputs almost binary probabilities (sigmoid ≈ 0 for most normal snippets and ≈ 1 for confident anomalies). Thresholds for every target therefore collapse to values ≤ 5×10⁻⁶, and the calibration does not transfer well: a 1% normal FPR on val becomes **8.5%** on test. The 1% target still meets the project goal of ≤ 5–10% normal FPR, with **~3.3 false alarms per hour** and **82% of anomalous test videos alerted**, so it is the recommended setting for the app (`--app_target 0.01`, the default). Looser targets quickly become unusable (7–11 false alarms/hour).
+- **Calibration set size:** only 80 Normal val videos are available, so the calibration is coarse and the val → test gap must be reported as a limitation. Future work: temperature scaling of the MIL logits on val, or calibrating on the logit scale.
+- **Per-model thresholds:** the R(2+1)D K400 MIL head (frozen backbone; test-diagnostic analysis only) has a much softer score distribution (τ = 0.07–0.73 for the same targets). **A single hard 0.5 threshold cannot be shared by all models** — the TV4 app should read a per-model calibrated threshold from `results/tables/thresholds.json`.
 
 ![Alert threshold trade-off](../../results/figures/tv3_threshold_tradeoff.png)
 
@@ -145,13 +154,15 @@ All MIL configurations are **selected on `val_video_auc`** (161 val videos witho
 
 ### Qualitative example on a real video (`Abuse002_x264.mp4`)
 - **`cls` mode (`Abuse002_x264_swin3d_t_cls_explain.png`):** correctly predicts the `Abuse` class with `peak_score = 1.000`.
-- **`mil` mode (`Abuse002_x264_swin3d_t_mil_explain.png`):** the anomaly peak appears in the first seconds when the incident happens on the crossing between moving vehicles; the heatmap concentrates on the interaction area on the road. In the low-score contrast segment the activation shrinks markedly.
+- **`mil` mode (`Abuse002_x264_swin3d_t_mil_explain.png`, val-selected head):** peak anomaly score `0.998` when the incident happens on the crossing between moving vehicles; the heatmap concentrates on the interaction area on the road, while the low-score contrast segment shows much weaker activation.
 
 ![Video Swin-T MIL explanation on Abuse002_x264](../../results/figures/explain/Abuse002_x264_swin3d_t_mil_explain.png)
 
 ### Representative correct / incorrect cases on the UCF-Crime test set
-Seven test videos were explained with the val-selected MIL head (`results/figures/explain/{TP,FN,FP,TN}_*.png`):
-- **True positives:** `Explosion022_x264` — the score jumps from ≈ 0 to 1.0 exactly when the explosion starts (≈ 75 s) and stays high through the ground-truth interval; the Grad-CAM focuses on the flash and smoke region in the frames just before the scene goes dark. `Burglary033_x264` is detected similarly.
-- **False negatives:** `Abuse030_x264`, `Assault011_x264` — short actions far from the camera that become heavily blurred at `64×64`.
-- **False positives on Normal videos:** `Normal_Videos_884_x264`, `Normal_Videos_725_x264` — typically sudden camera-angle/lighting changes or crowds moving close to the lens.
-- **True negative:** `Normal_Videos_003_x264` — the score stays near 0 for the whole video.
+Seven test videos were explained with the val-selected MIL head (`results/figures/explain/{TP,FN,FP,TN}_*.png`). Because the scores are saturated (Section 3), the alert threshold line in the figures sits at ≈ 0.
+- **True positives:** `Explosion022_x264` (peak 1.000) — the score stays at ≈ 0 for 75 seconds and jumps to 1.0 exactly inside the ground-truth interval (≈ 75–83 s), dropping back once the scene goes dark; the Grad-CAM covers the flash/fire region of the frames at the peak, while the low-score contrast clip at the start of the video shows no activation. `Burglary033_x264` (peak 0.987) behaves the same way.
+- **False negatives:** `Abuse030_x264`, `Assault011_x264` (peak 0.000) — short actions far from the camera that become heavily blurred at `64×64 @ 3 fps`; the model never leaves the normal regime.
+- **False positives on Normal videos:** `Normal_Videos_884_x264`, `Normal_Videos_725_x264` (peak 1.000) — sudden camera-angle/lighting changes or people moving close to the lens.
+- **True negative:** `Normal_Videos_003_x264` (peak 0.000) — the score stays at 0 for the whole video.
+
+![Video Swin-T MIL explanation on Explosion022_x264 (true positive)](../../results/figures/explain/TP_Explosion022_x264_swin3d_t_mil_explain.png)

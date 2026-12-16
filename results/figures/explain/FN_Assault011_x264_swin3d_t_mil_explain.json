@@ -7,38 +7,31 @@
   "n_clips": 27,
   "peak_clip": {
     "time_range_sec": [
-      24.0,
-      29.0
+      0.0,
+      5.0
     ],
-    "score": 0.0009,
+    "score": 0.0,
     "pred_class": "NormalVideos",
-    "pred_prob": 0.0009,
+    "pred_prob": 0.0,
     "temporal_importance": [
-      0.0583,
-      0.056,
-      0.0514,
-      0.0552,
-      0.0674,
-      0.0727,
-      0.0711,
-      0.0701,
-      0.0697,
-      0.0669,
-      0.0616,
-      0.0592,
-      0.0597,
-      0.0601,
-      0.0602,
-      0.0603
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625,
+      0.0625
     ]
   },
-  "low_clip": {
-    "time_range_sec": [
-      64.0,
-      69.0
-    ],
-    "score": 0.0001,
-    "pred_class": "NormalVideos"
-  },
+  "low_clip": null,
   "figure": "results/figures/explain/FN_Assault011_x264_swin3d_t_mil_explain.png"
 }
