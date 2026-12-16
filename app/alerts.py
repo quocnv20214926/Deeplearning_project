@@ -1,5 +1,5 @@
-"""[Owner: TV4] Ngưỡng + hysteresis (>= N snippet liên tiếp) -> sự kiện; lưu ảnh + clip ngắn,
-ghi SQLite (results/events.db); tuỳ chọn gửi Telegram (token trong .env)."""
+"""[Owner: TV4] Threshold + hysteresis (>= N consecutive snippets) -> events; save snapshot + short clip,
+log to SQLite (results/events.db); optionally send Telegram (token in .env)."""
 
 import math
 import os

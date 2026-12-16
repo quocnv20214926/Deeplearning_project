@@ -2,6 +2,7 @@ data/raw/*
 data/processed/*
 data/features/*
 data/external/*
+data/videos/*
 !data/**/.gitkeep
 weights/*
 !weights/.gitkeep

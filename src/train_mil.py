@@ -1,16 +1,16 @@
-"""[Owner: TV3] Train MILHead trên feature (chế độ mil, Sultani et al. 2018).
-Mỗi bước: batch = mil.batch_size/2 video Normal + mil.batch_size/2 video Anomaly, mỗi video gộp thành
+"""[Owner: TV3] Train the MIL head on features (mil mode, Sultani et al. 2018).
+Each step: batch = mil.batch_size/2 Normal videos + mil.batch_size/2 Anomaly videos, each video pooled into
 mil.num_segments segment; loss = MIL ranking + smooth + sparse (src/losses/mil_loss.py).
 
     python -m src.extract_features --config configs/m1_r2plus1d.yaml --ckpt weights/r2plus1d_18_cls.pt
     python -m src.train_mil --config configs/m1_r2plus1d.yaml
 
-Chọn best theo val_video_auc (val không có nhãn frame; điểm video = max segment).
-Cuối cùng chấm luôn 290 video test từ feature test (nếu đã trích): điểm từng snippet (16 frame) -> điểm từng frame,
-cùng bộ metric với src/evaluate.py -> results/tables/<tag>_mil.json + results/predictions/<tag>_mil.npz.
-Lưu: weights/<model>_mil.pt (dùng được với `python -m src.evaluate --mode mil --ckpt ...`).
+Best model chosen by val_video_auc (val has no frame labels; video score = max segment).
+Finally scores the 290 test videos from the test features (if extracted): per-snippet (16-frame) score -> per-frame score,
+same metrics as src/evaluate.py -> results/tables/<tag>_mil.json + results/predictions/<tag>_mil.npz.
+Saves: weights/<model>_mil.pt (usable with `python -m src.evaluate --mode mil --ckpt ...`).
 
-Khoá cấu hình (mục `mil`, đều có mặc định): num_segments 32, lambda_smooth/lambda_sparse 8e-5, batch_size 60,
+Config keys (section `mil`, all with defaults): num_segments 32, lambda_smooth/lambda_sparse 8e-5, batch_size 60,
 iterations 3000, lr 1e-3, weight_decay 1e-3, optimizer adagrad|adamw, eval_every 100, dropout 0.6.
 """
 import argparse
@@ -45,7 +45,7 @@ def load_feat(path):
 
 @torch.no_grad()
 def video_level_auc(head, fdir, videos, num_segments, device):
-    """AUC mức video trên val: điểm video = max điểm segment."""
+    """Video-level AUC on val: video score = max segment score."""
     head.eval()
     y, s = [], []
     for v, c, _ in videos:
@@ -57,12 +57,12 @@ def video_level_auc(head, fdir, videos, num_segments, device):
 
 
 def snippets_to_frames(snippet_scores, n_frames, clip_len):
-    """Snippet i phủ frame [start_i, start_i + clip_len) với start theo clip_starts (stride = clip_len);
-    frame bị 2 snippet phủ (đoạn cuối) lấy trung bình."""
+    """Snippet i covers frames [start_i, start_i + clip_len) with starts from clip_starts (stride = clip_len);
+    frames covered by 2 snippets (the end) take the average."""
     acc, cnt = np.zeros(n_frames), np.zeros(n_frames)
     starts = clip_starts(n_frames, clip_len, clip_len)
     if len(starts) != len(snippet_scores):
-        raise ValueError(f"{len(snippet_scores)} snippet nhưng video {n_frames} frame cần {len(starts)}")
+        raise ValueError(f"{len(snippet_scores)} snippets but a {n_frames}-frame video needs {len(starts)}")
     for st, sc in zip(starts, snippet_scores):
         acc[st:st + clip_len] += sc
         cnt[st:st + clip_len] += 1
@@ -71,13 +71,13 @@ def snippets_to_frames(snippet_scores, n_frames, clip_len):
 
 @torch.no_grad()
 def score_test(head, fdir, cfg, device):
-    """{video: điểm từng frame} cho các video test có feature."""
+    """{video: per-frame scores} for the test videos that have features."""
     head.eval()
     clip_len = cfg["data"]["clip_len"]
     scores, vclass = {}, {}
     for v, c, n in read_split(cfg, "test"):
         f = torch.from_numpy(load_feat(fdir / f"{v}.npy")).to(device)
-        s = head(f[None])[0].cpu().numpy()  # MILHead chấm từng snippet
+        s = head(f[None])[0].cpu().numpy()  # the MIL head scores each snippet
         scores[v] = snippets_to_frames(s, n, clip_len)
         vclass[v] = c
     return scores, vclass
@@ -89,7 +89,7 @@ def evaluate_test(head, fdir, cfg, device, tag, out_dir):
     scores, vclass = score_test(head, fdir, cfg, device)
     for v in labels:
         if len(labels[v]) != len(scores[v]):
-            raise ValueError(f"{v}: {len(scores[v])} điểm vs {len(labels[v])} nhãn")
+            raise ValueError(f"{v}: {len(scores[v])} scores vs {len(labels[v])} labels")
     res = evaluate_scores(scores, labels, vclass, cfg["eval"]["fpr_threshold"], cfg["data"]["normal_class"])
     res.update({"model": tag, "mode": "mil", "source": "features"})
     return res, write_outputs(res, scores, tag, "mil", out_dir)
@@ -104,7 +104,7 @@ def train_mil(cfg, fdir, device="cpu", tag=None, out_dir=None, results_dir=None,
     train = read_split(cfg, "train")
     missing = [v for v, _, _ in train if not (fdir / "train" / f"{v}.npy").exists()]
     if missing:
-        raise SystemExit(f"Thiếu feature train của {len(missing)} video (vd {missing[:3]}): chạy extract_features trước")
+        raise SystemExit(f"Missing train features for {len(missing)} videos (e.g. {missing[:3]}): run extract_features first")
     half = m.get("batch_size", 60) // 2
     loaders = {}
     for name, vids in [("normal", [v for v, c, _ in train if c == NORMAL]),
@@ -131,8 +131,8 @@ def train_mil(cfg, fdir, device="cpu", tag=None, out_dir=None, results_dir=None,
     log_path = Path(results_dir or ROOT / "results") / "logs" / f"{tag}_mil.csv"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     rows, best, run_loss, steps_since_eval, t0 = [], -1.0, 0.0, 0, time.time()
-    print(f"MIL {tag} ({head_type}, S={k}): feature {meta['feat_dim']}-d từ ckpt={meta['ckpt']} | "
-          f"{iterations} bước | batch {half}+{half}")
+    print(f"MIL {tag} ({head_type}, S={k}): {meta['feat_dim']}-d features from ckpt={meta['ckpt']} | "
+                f"{iterations} steps | batch {half}+{half}")
     for it in range(1, iterations + 1):
         xa, _ = next(loaders["anomaly"])
         xn, _ = next(loaders["normal"])
@@ -182,7 +182,7 @@ def train_mil(cfg, fdir, device="cpu", tag=None, out_dir=None, results_dir=None,
         print(f"TEST frame AUC = {res['frame_auc']:.4f} | {fpr_key} = {res[fpr_key]:.4f} -> {path}")
     else:
         res = None
-        print("Chưa có feature test -> bỏ qua chấm test")
+        print("No test features -> skipping test scoring")
     print(f"Best val video AUC = {best:.4f} -> {ckpt_path}")
     return ckpt_path, best, res
 
@@ -191,7 +191,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
     ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
-    ap.add_argument("--features", help="thư mục feature (mặc định data/features/<model>)")
+    ap.add_argument("--features", help="feature folder (default data/features/<model>)")
     ap.add_argument("--tag")
     ap.add_argument("--iterations", type=int)
     ap.add_argument("--device")

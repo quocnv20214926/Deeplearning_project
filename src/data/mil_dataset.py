@@ -1,7 +1,7 @@
-"""[Owner: TV3] Dataset cho MIL: mỗi item = 1 video -> (num_segments, feat_dim) feature.
+"""[Owner: TV3] MIL dataset: each item = 1 video -> (num_segments, feat_dim) features.
 
-Feature đọc từ data/features/<model>/<split>/<video>.npy (do extract_features.py tạo).
-Batch gồm nửa video Normal, nửa video Anomaly.
+Features are read from data/features/<model>/<split>/<video>.npy (created by extract_features.py).
+A batch holds half Normal videos and half Anomaly videos.
 """
 import numpy as np
 import torch
@@ -9,7 +9,7 @@ from torch.utils.data import Dataset
 
 
 def to_segments(feat, num_segments=32):
-    """Gộp T snippet feature thành num_segments đoạn bằng trung bình."""
+    """Average T snippet features into num_segments segments."""
     T = feat.shape[0]
     edges = np.linspace(0, T, num_segments + 1).astype(int)
     return np.stack([feat[a:max(b, a + 1)].mean(0) for a, b in zip(edges[:-1], edges[1:])])

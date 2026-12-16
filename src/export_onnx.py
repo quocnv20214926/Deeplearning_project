@@ -1,15 +1,15 @@
 """[Owner: TV4] Export backbone+head -> ONNX (FP32/FP16), quantize INT8 (onnxruntime.quantization).
-Xuất và kiểm tra các checkpoint M1/M4 dưới định dạng ONNX FP32, FP16 và INT8.
+Export and verify the M1/M4 checkpoints as ONNX FP32, FP16 and INT8.
 
-Xuất một checkpoint, dùng UCF-Crime split đã cấu hình để calibration:
+Export one checkpoint, using the configured UCF-Crime split for calibration:
     python -m src.export_onnx --config configs/m4_x3d.yaml \
         --ckpt weights/x3d_s_cls.pt --mode cls
 
-Xuất tất cả checkpoint M1/M4 cls/MIL hiện có:
+Export all existing M1/M4 cls/MIL checkpoints:
     python -m src.export_onnx --all
 
-FP32 yêu cầu sai số tuyệt đối tối đa của output < 1e-3. FP16 và INT8 dùng tolerance
-có thể cấu hình riêng; sai số đo được sẽ ghi vào JSON report.
+FP32 requires the maximum absolute output error to be < 1e-3. FP16 and INT8 use separately
+configurable tolerances; the measured errors are written to the JSON report.
 """
 
 import argparse

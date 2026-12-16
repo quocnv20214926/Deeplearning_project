@@ -1,7 +1,7 @@
-"""[Owner: TV3] Tạo bộ biểu đồ phân tích TV3 cho báo cáo & slide từ log/tables/predictions hiện có:
-1. results/figures/tv3_training_curves.png    — Quá trình train Swin-T cls + hội tụ MIL (Swin-T vs R(2+1)D K400)
-2. results/figures/tv3_per_class_auc.png      — So sánh AUC 13 lớp bất thường (Swin cls vs Swin MIL vs R(2+1)D K400 MIL)
-3. results/figures/tv3_threshold_tradeoff.png — Đường đánh đổi ngưỡng (Normal FPR, Frame TPR, False Alarms/giờ)
+"""[Owner: TV3] Build the TV3 analysis figures for the report & slides from existing logs/tables/predictions:
+1. results/figures/tv3_training_curves.png    — Swin-T cls training + MIL convergence (Swin-T vs R(2+1)D K400)
+2. results/figures/tv3_per_class_auc.png      — AUC on the 13 anomaly classes (Swin cls vs Swin MIL vs R(2+1)D K400 MIL)
+3. results/figures/tv3_threshold_tradeoff.png — Threshold trade-off (Normal FPR, frame TPR, false alarms/hour)
 
     python scripts/plot_tv3_results.py
 """
@@ -50,7 +50,7 @@ def plot_training_curves():
     ax2 = ax.twinx()
     ax2.plot(ep, tr_acc, "s--", color="#1f77b4", lw=1.8, label="Train clip acc14")
     ax2.plot(ep, va_acc, "^-", color="#2ca02c", lw=2.0, label="Val video acc14")
-    ax2.set_ylabel("Accuracy (14 lớp)", color="#1f77b4")
+    ax2.set_ylabel("Accuracy (14 classes)", color="#1f77b4")
     ax2.set_ylim(0.45, 1.05)
     lines = ax.get_lines() + ax2.get_lines()
     ax.legend(lines, [l.get_label() for l in lines], loc="center right", fontsize=8.5)
@@ -64,7 +64,7 @@ def plot_training_curves():
     ax.plot(ep, va_vid_auc, "s-", color="#ff7f0e", lw=2, label="Val video AUC (top-3)")
     ax.axvline(best_ep, color="#2ca02c", ls="--", lw=1.4, label=f"Best epoch = {best_ep}")
     ax.set_xlabel("Epoch")
-    ax.set_ylabel("ROC-AUC (tập val)")
+    ax.set_ylabel("ROC-AUC (val set)")
     ax.set_title("M3 Swin-T (cls): Val AUC & Early Stopping", fontweight="bold")
     ax.set_ylim(0.87, 0.97)
     ax.grid(alpha=0.3)
@@ -80,7 +80,7 @@ def plot_training_curves():
     ax.plot(it_r, auc_r, "s-", ms=3, lw=2, color="#9467bd", label="R(2+1)D-18 (K400) MIL")
     ax.set_xlabel("Iteration")
     ax.set_ylabel("Val Video AUC")
-    ax.set_title("Hội tụ MIL Head (32 segments)", fontweight="bold")
+    ax.set_title("MIL head convergence (32 segments)", fontweight="bold")
     ax.set_ylim(0.84, 0.98)
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8.5)
@@ -117,8 +117,8 @@ def plot_per_class_auc():
     ax.set_xticks(x)
     ax.set_xticklabels(classes, rotation=32, ha="right", fontsize=9.5)
     ax.set_ylim(0.45, 1.03)
-    ax.set_ylabel("Frame-level ROC-AUC (tập test UCF-Crime)")
-    ax.set_title("So sánh AUC theo 13 lớp bất thường: M3 Video Swin-T (cls vs MIL) & Baseline R(2+1)D K400 MIL",
+    ax.set_ylabel("Frame-level ROC-AUC (UCF-Crime test set)")
+    ax.set_title("Per-class AUC on the 13 anomaly classes: M3 Video Swin-T (cls vs MIL) & R(2+1)D K400 MIL baseline",
                  fontweight="bold")
     ax.grid(axis="y", alpha=0.3)
     ax.legend(loc="lower right", fontsize=9.5)
@@ -133,7 +133,7 @@ def plot_per_class_auc():
 def plot_threshold_tradeoff():
     thr_path = ROOT / "results/tables/thresholds.json"
     if not thr_path.exists():
-        print("Bỏ qua tv3_threshold_tradeoff.png: chưa có results/tables/thresholds.json")
+        print("Skipping tv3_threshold_tradeoff.png: results/tables/thresholds.json not found")
         return
     data = json.loads(thr_path.read_text(encoding="utf-8"))
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6), dpi=160)
@@ -150,25 +150,26 @@ def plot_threshold_tradeoff():
         faph = [r.get("test", r["calibration"])["false_alerts_per_hour"] for r in rows]
         thrs = [r["threshold"] for r in rows]
         c = colors.get(tag, "#2ca02c")
-        lb = labels.get(tag, tag)
+        split = report.get("calibration_split", "val")
+        lb = labels.get(tag, tag) + (" (val-calibrated)" if split == "val" else " (test diagnostic)")
 
         axes[0].plot(fprs, tprs, "o-", lw=2.2, color=c, label=lb)
         for xf, yt, th in zip(fprs, tprs, thrs):
-            axes[0].annotate(f"τ={th:.2f}", (xf, yt), textcoords="offset points", xytext=(4, 5), fontsize=8, color=c)
+            axes[0].annotate(f"τ={th:.2f}" if th >= 0.01 else f"τ={th:.0e}", (xf, yt), textcoords="offset points", xytext=(4, 5), fontsize=8, color=c)
 
         axes[1].plot(fprs, faph, "s-", lw=2.2, color=c, label=lb)
         for xf, ya, th in zip(fprs, faph, thrs):
             axes[1].annotate(f"{ya:.1f}/h", (xf, ya), textcoords="offset points", xytext=(4, 5), fontsize=8, color=c)
 
-    axes[0].set_xlabel("Mục tiêu Normal Video FPR (%)")
-    axes[0].set_ylabel("Frame-level TPR (%)")
-    axes[0].set_title("Độ nhạy (TPR) theo mục tiêu Normal FPR (smooth=3)", fontweight="bold")
+    axes[0].set_xlabel("Target normal-video FPR on the calibration set (%)")
+    axes[0].set_ylabel("Frame-level TPR on test (%)")
+    axes[0].set_title("Sensitivity (TPR) vs target normal FPR (smooth=3)", fontweight="bold")
     axes[0].grid(alpha=0.3)
     axes[0].legend()
 
-    axes[1].set_xlabel("Mục tiêu Normal Video FPR (%)")
-    axes[1].set_ylabel("Số báo động giả / giờ (với Hysteresis)")
-    axes[1].set_title("Tần suất báo động giả/giờ trên CCTV Normal (khớp app TV4)", fontweight="bold")
+    axes[1].set_xlabel("Target normal-video FPR on the calibration set (%)")
+    axes[1].set_ylabel("False alarms / hour (with hysteresis)")
+    axes[1].set_title("False alarms per hour on normal CCTV (matches TV4 app)", fontweight="bold")
     axes[1].grid(alpha=0.3)
     axes[1].legend()
 
