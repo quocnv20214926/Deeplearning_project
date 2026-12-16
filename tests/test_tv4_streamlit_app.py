@@ -46,21 +46,56 @@ def test_upload_control_tracks_selected_input_type():
     assert len(app.get("text_input")) == 0
 
 
-def test_system_information_tracks_model_and_checkpoint_mode():
+def test_system_information_tracks_model_without_checkpoint_mode():
     app = AppTest.from_file(str(APP_PATH)).run(timeout=10)
 
     app.selectbox[1].set_value("M1 R(2+1)D-18").run(timeout=10)
-    app.selectbox[2].set_value("mil").run(timeout=10)
 
     markdown = [element.value for element in app.get("markdown")]
     assert "Model: M1 R(2+1)D-18" in markdown
-    assert "Checkpoint mode: mil" in markdown
+    assert any(
+        value.startswith("Checkpoint: ")
+        and value.endswith("r2plus1d_18_mil.pt")
+        for value in markdown
+    )
+    assert not any("Checkpoint mode:" in value for value in markdown)
+
+
+def test_all_mil_models_and_recommended_defaults_are_available():
+    app = AppTest.from_file(str(APP_PATH)).run(timeout=10)
+
+    model_selector = app.selectbox[1]
+    assert model_selector.options == [
+        "M1 R(2+1)D-18",
+        "M2 I3D-R50",
+        "M3 Swin3D-T",
+        "M4 X3D-S",
+        "B0 MobileNet-GRU",
+    ]
+    assert app.slider[0].value == pytest.approx(0.053934)
+    assert app.slider[1].value == 3
+
+    model_selector.set_value("M2 I3D-R50").run(timeout=10)
+    assert app.slider[0].value == pytest.approx(0.840628)
+    assert app.slider[1].value == 3
+    assert any(
+        "Recommended threshold: 0.840628" in element.value
+        for element in app.get("caption")
+    )
+    for label, expected_threshold in (
+        ("M3 Swin3D-T", 0.853805),
+        ("M4 X3D-S", 0.022534),
+        ("B0 MobileNet-GRU", 0.690165),
+    ):
+        model_selector.set_value(label).run(timeout=10)
+        assert app.slider[0].value == pytest.approx(expected_threshold)
+        assert app.slider[1].value == 3
 
 
 def test_device_selector_reflects_selected_compute_device():
     app = AppTest.from_file(str(APP_PATH)).run(timeout=10)
 
-    device_widget = app.selectbox[3]
+    device_widget = app.selectbox[2]
     device_widget.set_value("CPU").run(timeout=10)
 
     markdown = [element.value for element in app.get("markdown")]

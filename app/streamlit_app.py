@@ -3,6 +3,8 @@ show video + real-time score chart + event table.
     streamlit run app/streamlit_app.py
 """
 
+import json
+import math
 import tempfile
 from pathlib import Path
 
@@ -19,8 +21,20 @@ from src.utils.config import load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_OPTIONS = {
-    "M4 X3D-S": ("m4_x3d.yaml", "x3d_s"),
     "M1 R(2+1)D-18": ("m1_r2plus1d.yaml", "r2plus1d_18"),
+    "M2 I3D-R50": ("m2_i3d.yaml", "i3d_r50"),
+    "M3 Swin3D-T": ("m3_swin3d.yaml", "swin3d_t"),
+    "M4 X3D-S": ("m4_x3d.yaml", "x3d_s"),
+    "B0 MobileNet-GRU": ("b0_mobilenet_gru.yaml", "mobilenet_gru"),
+}
+THRESHOLD_REPORT_PATH = ROOT / "results" / "tables" / "thresholds.json"
+DEFAULT_ALERT_SETTINGS = {
+    "threshold": 0.5,
+    "smooth_window": 1,
+    "trigger_count": 3,
+    "clear_count": 3,
+    "low_margin": 0.1,
+    "cooldown_seconds": 5.0,
 }
 MAX_SCORE_HISTORY = 1000
 
@@ -43,6 +57,9 @@ for key, initial in (
     ("uploaded_input_finished", False),
     ("source_generation", 0),
     ("config_notice", None),
+    ("recommended_settings", None),
+    ("recommendation_error", None),
+    ("recommendation_model_label", None),
 ):
     if key not in st.session_state:
         st.session_state[key] = initial
@@ -113,10 +130,108 @@ def on_inference_config_change():
             )
 
 
+def load_model_recommendation(model_tag):
+    try:
+        with THRESHOLD_REPORT_PATH.open(encoding="utf-8") as report_file:
+            reports = json.load(report_file)
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, f"Could not load selector recommendations: {exc}"
+
+    report = reports.get(model_tag) if isinstance(reports, dict) else None
+    if not isinstance(report, dict):
+        return (
+            None,
+            f"No selector recommendation found for {model_tag} "
+            f"in {THRESHOLD_REPORT_PATH}",
+        )
+    if report.get("calibration_split") != "val":
+        return (
+            None,
+            f"Selector recommendation for {model_tag} is not calibrated "
+            "on validation data",
+        )
+
+    recommendation = report.get("recommended_for_app")
+    hysteresis = report.get("hysteresis")
+    if not isinstance(recommendation, dict) or not isinstance(hysteresis, dict):
+        return (
+            None,
+            f"Selector report for {model_tag} is missing app or hysteresis settings",
+        )
+
+    try:
+        threshold = float(recommendation["threshold"])
+        smooth_window = int(recommendation["smooth_window"])
+        settings = {
+            "threshold": threshold,
+            "smooth_window": smooth_window,
+            "trigger_count": int(
+                recommendation.get(
+                    "trigger_count", hysteresis.get("trigger_count", 3)
+                )
+            ),
+            "clear_count": int(
+                recommendation.get("clear_count", hysteresis.get("clear_count", 3))
+            ),
+            "low_margin": float(
+                recommendation.get("low_margin", hysteresis.get("low_margin", 0.1))
+            ),
+            "cooldown_seconds": float(hysteresis.get("cooldown_seconds", 5.0)),
+        }
+    except (KeyError, TypeError, ValueError) as exc:
+        return None, f"Invalid selector settings for {model_tag}: {exc}"
+
+    if not math.isfinite(threshold) or not 0 <= threshold <= 1:
+        return None, f"Selector threshold for {model_tag} must be between 0 and 1"
+    if not 1 <= smooth_window <= 10:
+        return (
+            None,
+            f"Selector smoothing window for {model_tag} must be between 1 and 10",
+        )
+    if settings["trigger_count"] < 1 or settings["clear_count"] < 1:
+        return (
+            None,
+            f"Selector trigger and clear counts for {model_tag} must be positive",
+        )
+    if (
+        not math.isfinite(settings["low_margin"])
+        or not 0 <= settings["low_margin"] <= 1
+    ):
+        return None, f"Selector low margin for {model_tag} must be between 0 and 1"
+    if (
+        not math.isfinite(settings["cooldown_seconds"])
+        or settings["cooldown_seconds"] < 0
+    ):
+        return None, f"Selector cooldown for {model_tag} must be non-negative"
+    return settings, None
+
+
+def apply_model_recommendation(model_label):
+    _, model_name = MODEL_OPTIONS[model_label]
+    settings, error = load_model_recommendation(f"{model_name}_mil")
+    st.session_state.recommended_settings = settings
+    st.session_state.recommendation_error = error
+    defaults = settings or DEFAULT_ALERT_SETTINGS
+    st.session_state.threshold = defaults["threshold"]
+    st.session_state.smooth_window = defaults["smooth_window"]
+    st.session_state.recommendation_model_label = model_label
+
+
+def on_model_change():
+    on_inference_config_change()
+    apply_model_recommendation(st.session_state.model_label)
+
+
 def on_threshold_change():
     recorder = st.session_state.event_recorder
     if recorder is not None:
         recorder.set_threshold(st.session_state.threshold)
+
+
+if st.session_state.recommendation_model_label is None:
+    apply_model_recommendation(
+        st.session_state.get("model_label", next(iter(MODEL_OPTIONS)))
+    )
 
 
 st.sidebar.header("Video Input")
@@ -144,14 +259,7 @@ model_label = st.sidebar.selectbox(
     "Model",
     list(MODEL_OPTIONS),
     key="model_label",
-    on_change=on_inference_config_change,
-)
-mode = st.sidebar.selectbox(
-    "Checkpoint mode",
-    ["cls", "mil"],
-    format_func=lambda value: "Classification" if value == "cls" else "MIL",
-    key="mode",
-    on_change=on_inference_config_change,
+    on_change=on_model_change,
 )
 device_options = {"CPU": "cpu"}
 if torch.cuda.is_available():
@@ -172,8 +280,8 @@ threshold = st.sidebar.slider(
     "Alert threshold",
     min_value=0.0,
     max_value=1.0,
-    value=0.5,
-    step=0.01,
+    value=st.session_state.threshold,
+    step=0.000001,
     key="threshold",
     on_change=on_threshold_change,
 )
@@ -181,14 +289,24 @@ smooth_window = st.sidebar.slider(
     "Score smoothing window",
     min_value=1,
     max_value=10,
-    value=1,
+    value=st.session_state.smooth_window,
     key="smooth_window",
     on_change=on_inference_config_change,
 )
 
 config_name, model_name = MODEL_OPTIONS[model_label]
-checkpoint_path = ROOT / "weights" / f"{model_name}_{mode}.pt"
+checkpoint_path = ROOT / "weights" / f"{model_name}_mil.pt"
 st.sidebar.caption(f"Using: {device}")
+recommended_settings = st.session_state.recommended_settings
+if recommended_settings is None:
+    st.sidebar.warning(st.session_state.recommendation_error)
+else:
+    st.sidebar.caption(
+        "Recommended threshold: "
+        f"{recommended_settings['threshold']:.6f} | "
+        "Recommended smoothing window: "
+        f"{recommended_settings['smooth_window']}"
+    )
 if not checkpoint_path.is_file():
     st.sidebar.warning(f"Checkpoint not found: {checkpoint_path}")
 
@@ -242,7 +360,7 @@ if start_button:
                 inference = SlidingWindowInference(
                     cfg,
                     checkpoint_path,
-                    mode=mode,
+                    mode="mil",
                     device=device,
                     smooth_window=smooth_window,
                 )
@@ -261,9 +379,26 @@ if start_button:
                     threshold=threshold,
                     pre_seconds=pre_event_seconds,
                     buffer_seconds=buffer_seconds,
-                    cooldown_seconds=5.0,
-                    trigger_count=3,
-                    clear_count=3,
+                    cooldown_seconds=(
+                        recommended_settings["cooldown_seconds"]
+                        if recommended_settings is not None
+                        else DEFAULT_ALERT_SETTINGS["cooldown_seconds"]
+                    ),
+                    trigger_count=(
+                        recommended_settings["trigger_count"]
+                        if recommended_settings is not None
+                        else DEFAULT_ALERT_SETTINGS["trigger_count"]
+                    ),
+                    clear_count=(
+                        recommended_settings["clear_count"]
+                        if recommended_settings is not None
+                        else DEFAULT_ALERT_SETTINGS["clear_count"]
+                    ),
+                    low_margin=(
+                        recommended_settings["low_margin"]
+                        if recommended_settings is not None
+                        else DEFAULT_ALERT_SETTINGS["low_margin"]
+                    ),
                     realtime_cooldown=source_type in {"Webcam", "RTSP"},
                     source_path=(
                         source if source_type == "Upload Video" else None
@@ -435,14 +570,10 @@ def display_monitoring():
                 st.warning("Alert: score is at or above the threshold.")
             else:
                 st.success("Score is below the alert threshold.")
-            if mode == "cls":
-                st.write(f"Predicted class: {latest['predicted_class']}")
-                st.write(f"Class confidence: {latest['class_confidence']:.3f}")
 
         st.subheader("System Information")
         st.write(f"Input type: {source_type}")
         st.write(f"Model: {model_label}")
-        st.write(f"Checkpoint mode: {mode}")
         st.write(f"Checkpoint: {checkpoint_path.relative_to(ROOT)}")
         st.write(f"Checkpoint available: {'yes' if checkpoint_path.is_file() else 'no'}")
         st.write(f"Device: {device}")

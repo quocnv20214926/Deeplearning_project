@@ -1,0 +1,17 @@
+.git
+.venv
+**/.venv
+__pycache__
+**/__pycache__
+.pytest_cache
+**/.pytest_cache
+*.py[cod]
+
+data
+notebooks
+tests
+docs
+reports
+weights
+results
+Abuse002_x264.mp4
