@@ -77,7 +77,10 @@ def main():
             out_dir = dst / "frames" / "Test" / cname
             out_dir.mkdir(parents=True, exist_ok=True)
             for n, p in enumerate(vids, 1):
-                name = safe_name(p.stem)
+                # RWF-2000 cuts one YouTube video into several clips, and the same clip id can appear in both
+                # Fight and NonFight -> prefix the class (and split if several) to keep names unique.
+                prefix = cname if len(splits) == 1 else f"{split}-{cname}"
+                name = f"{prefix}-{safe_name(p.stem)}"
                 info = extract_clip(p, out_dir, name, args.frame_step, args.size)
                 if info is None:
                     bad.append(str(p))
