@@ -12,13 +12,17 @@ import torch.nn as nn
 def load_pytorchvideo(name, pretrained=True, **kwargs):
     """Load a PyTorchVideo model by name (e.g. "i3d_r50", "x3d_s"). Shared with x3d.py (TV4).
     Prefers pytorchvideo.models.hub, falls back to torch.hub (needs Internet)."""
+    import torch
+    if not hasattr(torch.jit, "script"):
+        # torch >= 2.16 removed torch.jit.script, which fvcore (a pytorchvideo dependency) calls at import time.
+        # The decorated helpers are never used by our models, so an identity decorator is enough.
+        torch.jit.script = lambda obj=None, *args, **kwargs: obj
     try:
         from pytorchvideo.models import hub
     except ImportError:
         hub = None
     if hub is not None and hasattr(hub, name):
         return getattr(hub, name)(pretrained=pretrained, **kwargs)
-    import torch
     return torch.hub.load("facebookresearch/pytorchvideo", name, pretrained=pretrained, **kwargs)
 
 

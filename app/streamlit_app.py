@@ -447,7 +447,17 @@ video_column, info_column = st.columns([2, 1])
 with video_column:
     st.subheader("Live Video")
     if source_type == "Upload Video" and uploaded_file is not None:
-        st.video(uploaded_file.getvalue())
+        # Autoplay (muted) while the uploaded file is being analysed, so the preview runs alongside the
+        # score chart instead of waiting for a manual click on Play.
+        monitoring_upload = (
+            st.session_state.video_source is not None
+            and st.session_state.active_source_type == "Upload Video"
+        )
+        st.video(
+            uploaded_file.getvalue(),
+            autoplay=monitoring_upload,
+            muted=monitoring_upload,
+        )
     elif (
         source_type in {"Webcam", "RTSP"}
         and st.session_state.video_source is not None
