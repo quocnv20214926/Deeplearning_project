@@ -1,0 +1,26 @@
+{
+  "model": "m1_r2plus1d",
+  "mode": "cls",
+  "precision": "fp32",
+  "batch": 1,
+  "input_shape": [
+    1,
+    3,
+    16,
+    112,
+    112
+  ],
+  "warmup": 20,
+  "iters": 100,
+  "gpu": "Tesla T4",
+  "device": "cuda",
+  "params_m": 31.307307,
+  "file_mb": 119.60587978363037,
+  "vram_peak_mb": 224.84716796875,
+  "ram_mb": 1077.76953125,
+  "latency_ms_mean": 54.773793210015356,
+  "latency_ms_p95": 55.73627520047921,
+  "latency_ms_std": 0.5824074131353226,
+  "clips_per_s": 18.256906111391068,
+  "fps": 292.1104977822571
+}

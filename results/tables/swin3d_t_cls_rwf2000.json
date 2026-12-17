@@ -1,0 +1,16 @@
+{
+  "dataset": "RWF-2000",
+  "model": "swin3d_t",
+  "mode": "cls",
+  "ckpt": "weights/swin3d_t_cls.pt",
+  "n_videos": 400,
+  "n_fight": 200,
+  "video_auc_max": 0.76515,
+  "video_auc_top3": 0.76515,
+  "acc@0.5": 0.6975,
+  "recommended_threshold": 0.853805,
+  "threshold_source": "swin3d_t_mil",
+  "acc@recommended": 0.685,
+  "tpr@recommended": 0.58,
+  "fpr@recommended": 0.21
+}

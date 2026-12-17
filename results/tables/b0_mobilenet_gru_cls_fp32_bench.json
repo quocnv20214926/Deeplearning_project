@@ -1,0 +1,26 @@
+{
+  "model": "b0_mobilenet_gru",
+  "mode": "cls",
+  "precision": "fp32",
+  "batch": 1,
+  "input_shape": [
+    1,
+    3,
+    16,
+    112,
+    112
+  ],
+  "warmup": 20,
+  "iters": 100,
+  "gpu": "Tesla T4",
+  "device": "cuda",
+  "params_m": 3.910974,
+  "file_mb": 15.123339653015137,
+  "vram_peak_mb": 57.7880859375,
+  "ram_mb": 1203.40234375,
+  "latency_ms_mean": 6.711508550001781,
+  "latency_ms_p95": 7.182197249937872,
+  "latency_ms_std": 0.29365298075852236,
+  "clips_per_s": 148.99779871393216,
+  "fps": 2383.9647794229145
+}

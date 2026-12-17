@@ -1,0 +1,35 @@
+{
+  "threshold": 0.853805,
+  "videos": [
+    {
+      "video": "Abuse002_x264.mp4",
+      "snippets": 12,
+      "max_score": 0.74609375,
+      "alert_seconds": 0.0
+    },
+    {
+      "video": "MxkTo5F-nvU_1.avi",
+      "snippets": 3,
+      "max_score": 0.911376953125,
+      "alert_seconds": 2.6666666666666665
+    },
+    {
+      "video": "XRC_6WgxusI_0.avi",
+      "snippets": 3,
+      "max_score": 0.999755322933197,
+      "alert_seconds": 2.6666666666666665
+    },
+    {
+      "video": "xKq3hlefCUI_0.avi",
+      "snippets": 3,
+      "max_score": 0.007575989700853825,
+      "alert_seconds": 0.0
+    },
+    {
+      "video": "YL1qlr23_0.avi",
+      "snippets": 3,
+      "max_score": 9.999997701015673e-07,
+      "alert_seconds": 0.0
+    }
+  ]
+}

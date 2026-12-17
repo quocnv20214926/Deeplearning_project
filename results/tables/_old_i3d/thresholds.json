@@ -1,0 +1,1032 @@
+{
+  "r2plus1d_18_mil": {
+    "calibration_split": "val",
+    "normal_videos_used": 80,
+    "hysteresis": {
+      "trigger_count": 3,
+      "low_margin": 0.1,
+      "cooldown_seconds": 5.0,
+      "clip_stride": 8,
+      "frame_step": 10
+    },
+    "recommended_for_app": {
+      "threshold": 0.759614,
+      "smooth_window": 3,
+      "target_normal_fpr": 0.01,
+      "trigger_count": 3,
+      "low_margin": 0.1
+    },
+    "table": [
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.773874,
+        "calibration": {
+          "normal_video_fpr": 0.00982282949790795,
+          "video_tpr": 0.8148148148148148,
+          "hysteresis_video_tpr": 0.7160493827160493,
+          "false_alerts_total": 7,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.2356171548117152
+        },
+        "test": {
+          "normal_video_fpr": 0.018059490084985835,
+          "video_tpr": 0.7928571428571428,
+          "hysteresis_video_tpr": 0.6642857142857143,
+          "false_alerts_total": 10,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 1.6627663505357808,
+          "overall_fpr": 0.1973141300116777,
+          "frame_tpr": 0.67817033224146
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.084205,
+        "calibration": {
+          "normal_video_fpr": 0.0198744769874477,
+          "video_tpr": 0.9012345679012346,
+          "hysteresis_video_tpr": 0.8271604938271605,
+          "false_alerts_total": 8,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.4121338912133887
+        },
+        "test": {
+          "normal_video_fpr": 0.053731986697869195,
+          "video_tpr": 0.8571428571428571,
+          "hysteresis_video_tpr": 0.8071428571428572,
+          "false_alerts_total": 17,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 2.8267027959108275,
+          "overall_fpr": 0.26318606461658234,
+          "frame_tpr": 0.7857978474496958
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.005542,
+        "calibration": {
+          "normal_video_fpr": 0.04991501046025105,
+          "video_tpr": 0.9506172839506173,
+          "hysteresis_video_tpr": 0.9135802469135802,
+          "false_alerts_total": 12,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.1182008368200833
+        },
+        "test": {
+          "normal_video_fpr": 0.17491378248552777,
+          "video_tpr": 0.9071428571428571,
+          "hysteresis_video_tpr": 0.8642857142857143,
+          "false_alerts_total": 35,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.819682226875233,
+          "overall_fpr": 0.3738516932658622,
+          "frame_tpr": 0.8573935423490875
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000259,
+        "calibration": {
+          "normal_video_fpr": 0.09986270920502092,
+          "video_tpr": 0.9753086419753086,
+          "hysteresis_video_tpr": 0.9753086419753086,
+          "false_alerts_total": 23,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 4.059884937238492
+        },
+        "test": {
+          "normal_video_fpr": 0.2820544402019953,
+          "video_tpr": 0.9357142857142857,
+          "hysteresis_video_tpr": 0.9142857142857143,
+          "false_alerts_total": 49,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 8.147555117625325,
+          "overall_fpr": 0.47282989490073957,
+          "frame_tpr": 0.8985727655591952
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.759614,
+        "calibration": {
+          "normal_video_fpr": 0.009839173640167363,
+          "video_tpr": 0.8148148148148148,
+          "hysteresis_video_tpr": 0.7160493827160493,
+          "false_alerts_total": 7,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.2356171548117152
+        },
+        "test": {
+          "normal_video_fpr": 0.01759761054317034,
+          "video_tpr": 0.7928571428571428,
+          "hysteresis_video_tpr": 0.6714285714285714,
+          "false_alerts_total": 10,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 1.6627663505357808,
+          "overall_fpr": 0.19688594783962632,
+          "frame_tpr": 0.671970051474029
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.085218,
+        "calibration": {
+          "normal_video_fpr": 0.019972541841004183,
+          "video_tpr": 0.9012345679012346,
+          "hysteresis_video_tpr": 0.8765432098765432,
+          "false_alerts_total": 12,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.1182008368200833
+        },
+        "test": {
+          "normal_video_fpr": 0.05424005419386624,
+          "video_tpr": 0.8571428571428571,
+          "hysteresis_video_tpr": 0.8357142857142857,
+          "false_alerts_total": 24,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 3.9906392412858738,
+          "overall_fpr": 0.264966913195796,
+          "frame_tpr": 0.7898923724847917
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.005779,
+        "calibration": {
+          "normal_video_fpr": 0.04991501046025105,
+          "video_tpr": 0.9506172839506173,
+          "hysteresis_video_tpr": 0.9259259259259259,
+          "false_alerts_total": 18,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.177301255230125
+        },
+        "test": {
+          "normal_video_fpr": 0.1755296218746151,
+          "video_tpr": 0.9071428571428571,
+          "hysteresis_video_tpr": 0.8714285714285714,
+          "false_alerts_total": 40,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 6.651065402143123,
+          "overall_fpr": 0.37528221097703385,
+          "frame_tpr": 0.8593823116518484
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000266,
+        "calibration": {
+          "normal_video_fpr": 0.09992808577405858,
+          "video_tpr": 0.9753086419753086,
+          "hysteresis_video_tpr": 0.9753086419753086,
+          "false_alerts_total": 25,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 4.41291841004184
+        },
+        "test": {
+          "normal_video_fpr": 0.2835324547358049,
+          "video_tpr": 0.9357142857142857,
+          "hysteresis_video_tpr": 0.9142857142857143,
+          "false_alerts_total": 54,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 8.978938292893217,
+          "overall_fpr": 0.4747761775009731,
+          "frame_tpr": 0.9002105755732335
+        }
+      }
+    ],
+    "ckpt": "weights/r2plus1d_18_mil.pt",
+    "model": "r2plus1d_18_mil"
+  },
+  "i3d_r50_mil": {
+    "calibration_split": "val",
+    "normal_videos_used": 80,
+    "hysteresis": {
+      "trigger_count": 3,
+      "low_margin": 0.1,
+      "cooldown_seconds": 5.0,
+      "clip_stride": 8,
+      "frame_step": 10
+    },
+    "recommended_for_app": {
+      "threshold": 0.954556,
+      "smooth_window": 3,
+      "target_normal_fpr": 0.01,
+      "trigger_count": 3,
+      "low_margin": 0.1
+    },
+    "table": [
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.969794,
+        "calibration": {
+          "normal_video_fpr": 0.00993723849372385,
+          "video_tpr": 0.6419753086419753,
+          "hysteresis_video_tpr": 0.5432098765432098,
+          "false_alerts_total": 5,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 0.882583682008368
+        },
+        "test": {
+          "normal_video_fpr": 0.024418031777312478,
+          "video_tpr": 0.5642857142857143,
+          "hysteresis_video_tpr": 0.44285714285714284,
+          "false_alerts_total": 11,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 1.8290429855893588,
+          "overall_fpr": 0.09901712728688206,
+          "frame_tpr": 0.3317735142723444
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.442991,
+        "calibration": {
+          "normal_video_fpr": 0.01984178870292887,
+          "video_tpr": 0.7530864197530864,
+          "hysteresis_video_tpr": 0.691358024691358,
+          "false_alerts_total": 10,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.765167364016736
+        },
+        "test": {
+          "normal_video_fpr": 0.05976721271092499,
+          "video_tpr": 0.7214285714285714,
+          "hysteresis_video_tpr": 0.6214285714285714,
+          "false_alerts_total": 28,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.655745781500186,
+          "overall_fpr": 0.17712144803425459,
+          "frame_tpr": 0.4680627047262518
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.023843,
+        "calibration": {
+          "normal_video_fpr": 0.04991501046025105,
+          "video_tpr": 0.8271604938271605,
+          "hysteresis_video_tpr": 0.7777777777777778,
+          "false_alerts_total": 14,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.4712343096234304
+        },
+        "test": {
+          "normal_video_fpr": 0.21694482079073776,
+          "video_tpr": 0.8,
+          "hysteresis_video_tpr": 0.75,
+          "false_alerts_total": 27,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.489469146446608,
+          "overall_fpr": 0.3293791358505255,
+          "frame_tpr": 0.6171034160037435
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000516,
+        "calibration": {
+          "normal_video_fpr": 0.0998300209205021,
+          "video_tpr": 0.9012345679012346,
+          "hysteresis_video_tpr": 0.8271604938271605,
+          "false_alerts_total": 22,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.883368200836819
+        },
+        "test": {
+          "normal_video_fpr": 0.29312415322084,
+          "video_tpr": 0.9071428571428571,
+          "hysteresis_video_tpr": 0.8571428571428571,
+          "false_alerts_total": 38,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 6.318512132035967,
+          "overall_fpr": 0.43226936551187234,
+          "frame_tpr": 0.734791764155358
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.954556,
+        "calibration": {
+          "normal_video_fpr": 0.009953582635983263,
+          "video_tpr": 0.6419753086419753,
+          "hysteresis_video_tpr": 0.5679012345679012,
+          "false_alerts_total": 5,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 0.882583682008368
+        },
+        "test": {
+          "normal_video_fpr": 0.02785133637147432,
+          "video_tpr": 0.5928571428571429,
+          "hysteresis_video_tpr": 0.4642857142857143,
+          "false_alerts_total": 13,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 2.161596255696515,
+          "overall_fpr": 0.10713312572985598,
+          "frame_tpr": 0.3428872250818905
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.429279,
+        "calibration": {
+          "normal_video_fpr": 0.01979275627615063,
+          "video_tpr": 0.7530864197530864,
+          "hysteresis_video_tpr": 0.691358024691358,
+          "false_alerts_total": 10,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.765167364016736
+        },
+        "test": {
+          "normal_video_fpr": 0.06010592437492302,
+          "video_tpr": 0.7214285714285714,
+          "hysteresis_video_tpr": 0.65,
+          "false_alerts_total": 28,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.655745781500186,
+          "overall_fpr": 0.17812378357337486,
+          "frame_tpr": 0.47531586335985027
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.024461,
+        "calibration": {
+          "normal_video_fpr": 0.04996404288702929,
+          "video_tpr": 0.8271604938271605,
+          "hysteresis_video_tpr": 0.8024691358024691,
+          "false_alerts_total": 16,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.8242677824267775
+        },
+        "test": {
+          "normal_video_fpr": 0.21814570759945806,
+          "video_tpr": 0.8,
+          "hysteresis_video_tpr": 0.7857142857142857,
+          "false_alerts_total": 33,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.4871289567680765,
+          "overall_fpr": 0.3314032697547684,
+          "frame_tpr": 0.622250818905007
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000526,
+        "calibration": {
+          "normal_video_fpr": 0.09999346234309624,
+          "video_tpr": 0.9012345679012346,
+          "hysteresis_video_tpr": 0.8641975308641975,
+          "false_alerts_total": 24,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 4.236401673640167
+        },
+        "test": {
+          "normal_video_fpr": 0.2939401404113807,
+          "video_tpr": 0.9071428571428571,
+          "hysteresis_video_tpr": 0.8714285714285714,
+          "false_alerts_total": 49,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 8.147555117625325,
+          "overall_fpr": 0.43406967691708837,
+          "frame_tpr": 0.7371314927468414
+        }
+      }
+    ],
+    "ckpt": "weights/i3d_r50_mil.pt",
+    "model": "i3d_r50_mil"
+  },
+  "swin3d_t_mil": {
+    "calibration_split": "val",
+    "normal_videos_used": 80,
+    "hysteresis": {
+      "trigger_count": 3,
+      "low_margin": 0.1,
+      "cooldown_seconds": 5.0,
+      "clip_stride": 8,
+      "frame_step": 10
+    },
+    "recommended_for_app": {
+      "threshold": 0.853805,
+      "smooth_window": 3,
+      "target_normal_fpr": 0.01,
+      "trigger_count": 3,
+      "low_margin": 0.1
+    },
+    "table": [
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.853805,
+        "calibration": {
+          "normal_video_fpr": 0.009953582635983263,
+          "video_tpr": 0.7407407407407407,
+          "hysteresis_video_tpr": 0.654320987654321,
+          "false_alerts_total": 5,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 0.882583682008368
+        },
+        "test": {
+          "normal_video_fpr": 0.012070452026111591,
+          "video_tpr": 0.6857142857142857,
+          "hysteresis_video_tpr": 0.5714285714285714,
+          "false_alerts_total": 7,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 1.1639364453750465,
+          "overall_fpr": 0.14651615414558194,
+          "frame_tpr": 0.5372016846045858
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.319912,
+        "calibration": {
+          "normal_video_fpr": 0.0198744769874477,
+          "video_tpr": 0.8024691358024691,
+          "hysteresis_video_tpr": 0.7654320987654321,
+          "false_alerts_total": 6,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.0591004184100417
+        },
+        "test": {
+          "normal_video_fpr": 0.0341790860943466,
+          "video_tpr": 0.7785714285714286,
+          "hysteresis_video_tpr": 0.7,
+          "false_alerts_total": 15,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 2.494149525803671,
+          "overall_fpr": 0.2182366679641884,
+          "frame_tpr": 0.6770004679457183
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.000116,
+        "calibration": {
+          "normal_video_fpr": 0.04983328974895398,
+          "video_tpr": 0.9876543209876543,
+          "hysteresis_video_tpr": 0.9259259259259259,
+          "false_alerts_total": 14,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.4712343096234304
+        },
+        "test": {
+          "normal_video_fpr": 0.15183520137948023,
+          "video_tpr": 0.9214285714285714,
+          "hysteresis_video_tpr": 0.8928571428571429,
+          "false_alerts_total": 37,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 6.152235496982389,
+          "overall_fpr": 0.3942973919813157,
+          "frame_tpr": 0.8897987833411324
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.1,
+        "threshold": 8e-06,
+        "calibration": {
+          "normal_video_fpr": 0.0998300209205021,
+          "video_tpr": 1.0,
+          "hysteresis_video_tpr": 1.0,
+          "false_alerts_total": 22,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.883368200836819
+        },
+        "test": {
+          "normal_video_fpr": 0.20687584677916,
+          "video_tpr": 0.9285714285714286,
+          "hysteresis_video_tpr": 0.9071428571428571,
+          "false_alerts_total": 51,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 8.480108387732482,
+          "overall_fpr": 0.45028221097703386,
+          "frame_tpr": 0.9309780065512401
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.853805,
+        "calibration": {
+          "normal_video_fpr": 0.009855517782426779,
+          "video_tpr": 0.7407407407407407,
+          "hysteresis_video_tpr": 0.654320987654321,
+          "false_alerts_total": 5,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 0.882583682008368
+        },
+        "test": {
+          "normal_video_fpr": 0.011808720285749476,
+          "video_tpr": 0.6857142857142857,
+          "hysteresis_video_tpr": 0.5714285714285714,
+          "false_alerts_total": 6,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 0.9976598103214684,
+          "overall_fpr": 0.14565978980147917,
+          "frame_tpr": 0.5327562002807674
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.319912,
+        "calibration": {
+          "normal_video_fpr": 0.019890821129707113,
+          "video_tpr": 0.8024691358024691,
+          "hysteresis_video_tpr": 0.7654320987654321,
+          "false_alerts_total": 6,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.0591004184100417
+        },
+        "test": {
+          "normal_video_fpr": 0.03414829412489223,
+          "video_tpr": 0.7785714285714286,
+          "hysteresis_video_tpr": 0.7214285714285714,
+          "false_alerts_total": 17,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 2.8267027959108275,
+          "overall_fpr": 0.21873297002724795,
+          "frame_tpr": 0.6791062236780534
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.00012,
+        "calibration": {
+          "normal_video_fpr": 0.04991501046025105,
+          "video_tpr": 0.9876543209876543,
+          "hysteresis_video_tpr": 0.9753086419753086,
+          "false_alerts_total": 19,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.3538179916317983
+        },
+        "test": {
+          "normal_video_fpr": 0.15272816849365686,
+          "video_tpr": 0.9214285714285714,
+          "hysteresis_video_tpr": 0.9142857142857143,
+          "false_alerts_total": 43,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 7.149895307303858,
+          "overall_fpr": 0.3955040871934605,
+          "frame_tpr": 0.89365933551708
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.1,
+        "threshold": 8e-06,
+        "calibration": {
+          "normal_video_fpr": 0.09999346234309624,
+          "video_tpr": 1.0,
+          "hysteresis_video_tpr": 1.0,
+          "false_alerts_total": 26,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 4.589435146443513
+        },
+        "test": {
+          "normal_video_fpr": 0.20759945806133762,
+          "video_tpr": 0.9285714285714286,
+          "hysteresis_video_tpr": 0.9214285714285714,
+          "false_alerts_total": 59,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 9.810321468161106,
+          "overall_fpr": 0.4510801868431296,
+          "frame_tpr": 0.9329667758540009
+        }
+      }
+    ],
+    "ckpt": "weights/swin3d_t_mil.pt",
+    "model": "swin3d_t_mil"
+  },
+  "x3d_s_mil": {
+    "calibration_split": "val",
+    "normal_videos_used": 80,
+    "hysteresis": {
+      "trigger_count": 3,
+      "low_margin": 0.1,
+      "cooldown_seconds": 5.0,
+      "clip_stride": 8,
+      "frame_step": 10
+    },
+    "recommended_for_app": {
+      "threshold": 0.268979,
+      "smooth_window": 3,
+      "target_normal_fpr": 0.01,
+      "trigger_count": 3,
+      "low_margin": 0.1
+    },
+    "table": [
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.269004,
+        "calibration": {
+          "normal_video_fpr": 0.009741108786610879,
+          "video_tpr": 0.8148148148148148,
+          "hysteresis_video_tpr": 0.7407407407407407,
+          "false_alerts_total": 6,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.0591004184100417
+        },
+        "test": {
+          "normal_video_fpr": 0.06541753910580121,
+          "video_tpr": 0.8071428571428572,
+          "hysteresis_video_tpr": 0.6642857142857143,
+          "false_alerts_total": 33,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.4871289567680765,
+          "overall_fpr": 0.20832035811599844,
+          "frame_tpr": 0.5835283107159569
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.063521,
+        "calibration": {
+          "normal_video_fpr": 0.019743723849372386,
+          "video_tpr": 0.8765432098765432,
+          "hysteresis_video_tpr": 0.7777777777777778,
+          "false_alerts_total": 6,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.0591004184100417
+        },
+        "test": {
+          "normal_video_fpr": 0.10632467052592684,
+          "video_tpr": 0.8642857142857143,
+          "hysteresis_video_tpr": 0.7785714285714286,
+          "false_alerts_total": 19,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 3.1592560660179836,
+          "overall_fpr": 0.2657356948228883,
+          "frame_tpr": 0.689167056621432
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.007251,
+        "calibration": {
+          "normal_video_fpr": 0.0497515690376569,
+          "video_tpr": 0.8888888888888888,
+          "hysteresis_video_tpr": 0.8271604938271605,
+          "false_alerts_total": 9,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.5886506276150625
+        },
+        "test": {
+          "normal_video_fpr": 0.18564478384037442,
+          "video_tpr": 0.8714285714285714,
+          "hysteresis_video_tpr": 0.8,
+          "false_alerts_total": 27,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.489469146446608,
+          "overall_fpr": 0.3568801089918256,
+          "frame_tpr": 0.8001871782873187
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000652,
+        "calibration": {
+          "normal_video_fpr": 0.09953582635983263,
+          "video_tpr": 0.9382716049382716,
+          "hysteresis_video_tpr": 0.8888888888888888,
+          "false_alerts_total": 19,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.3538179916317983
+        },
+        "test": {
+          "normal_video_fpr": 0.27717391304347827,
+          "video_tpr": 0.9142857142857143,
+          "hysteresis_video_tpr": 0.85,
+          "false_alerts_total": 35,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.819682226875233,
+          "overall_fpr": 0.45143051771117165,
+          "frame_tpr": 0.8738886289190454
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.268979,
+        "calibration": {
+          "normal_video_fpr": 0.00982282949790795,
+          "video_tpr": 0.8148148148148148,
+          "hysteresis_video_tpr": 0.7654320987654321,
+          "false_alerts_total": 10,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.765167364016736
+        },
+        "test": {
+          "normal_video_fpr": 0.0658794186476167,
+          "video_tpr": 0.8071428571428572,
+          "hysteresis_video_tpr": 0.7357142857142858,
+          "false_alerts_total": 39,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 6.484788767089545,
+          "overall_fpr": 0.20994550408719345,
+          "frame_tpr": 0.5898455779129621
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.071508,
+        "calibration": {
+          "normal_video_fpr": 0.019988885983263597,
+          "video_tpr": 0.8641975308641975,
+          "hysteresis_video_tpr": 0.8148148148148148,
+          "false_alerts_total": 8,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.4121338912133887
+        },
+        "test": {
+          "normal_video_fpr": 0.1047080921295726,
+          "video_tpr": 0.8642857142857143,
+          "hysteresis_video_tpr": 0.8214285714285714,
+          "false_alerts_total": 26,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.32319251139303,
+          "overall_fpr": 0.26445114830673416,
+          "frame_tpr": 0.6888160973327094
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.007665,
+        "calibration": {
+          "normal_video_fpr": 0.049947698744769876,
+          "video_tpr": 0.8888888888888888,
+          "hysteresis_video_tpr": 0.8765432098765432,
+          "false_alerts_total": 12,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.1182008368200833
+        },
+        "test": {
+          "normal_video_fpr": 0.1837664737036581,
+          "video_tpr": 0.8714285714285714,
+          "hysteresis_video_tpr": 0.8571428571428571,
+          "false_alerts_total": 32,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.320852321714499,
+          "overall_fpr": 0.3567049435578046,
+          "frame_tpr": 0.809429106223678
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000717,
+        "calibration": {
+          "normal_video_fpr": 0.09999346234309624,
+          "video_tpr": 0.9259259259259259,
+          "hysteresis_video_tpr": 0.9135802469135802,
+          "false_alerts_total": 23,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 4.059884937238492
+        },
+        "test": {
+          "normal_video_fpr": 0.27563431457075993,
+          "video_tpr": 0.9142857142857143,
+          "hysteresis_video_tpr": 0.9,
+          "false_alerts_total": 46,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 7.6487252124645915,
+          "overall_fpr": 0.45095367847411444,
+          "frame_tpr": 0.8779831539541413
+        }
+      }
+    ],
+    "ckpt": "weights/x3d_s_mil.pt",
+    "model": "x3d_s_mil"
+  },
+  "mobilenet_gru_mil": {
+    "calibration_split": "val",
+    "normal_videos_used": 80,
+    "hysteresis": {
+      "trigger_count": 3,
+      "low_margin": 0.1,
+      "cooldown_seconds": 5.0,
+      "clip_stride": 8,
+      "frame_step": 10
+    },
+    "recommended_for_app": {
+      "threshold": 0.533916,
+      "smooth_window": 3,
+      "target_normal_fpr": 0.01,
+      "trigger_count": 3,
+      "low_margin": 0.1
+    },
+    "table": [
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.538068,
+        "calibration": {
+          "normal_video_fpr": 0.00993723849372385,
+          "video_tpr": 0.8271604938271605,
+          "hysteresis_video_tpr": 0.7407407407407407,
+          "false_alerts_total": 8,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.4121338912133887
+        },
+        "test": {
+          "normal_video_fpr": 0.06952826702795911,
+          "video_tpr": 0.7642857142857142,
+          "hysteresis_video_tpr": 0.6857142857142857,
+          "false_alerts_total": 25,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.156915876339452,
+          "overall_fpr": 0.22126313740755157,
+          "frame_tpr": 0.6252924660739354
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.223142,
+        "calibration": {
+          "normal_video_fpr": 0.0198744769874477,
+          "video_tpr": 0.8888888888888888,
+          "hysteresis_video_tpr": 0.8148148148148148,
+          "false_alerts_total": 13,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.2947175732217566
+        },
+        "test": {
+          "normal_video_fpr": 0.08484727183150634,
+          "video_tpr": 0.7857142857142857,
+          "hysteresis_video_tpr": 0.7357142857142858,
+          "false_alerts_total": 26,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.32319251139303,
+          "overall_fpr": 0.2560042818217205,
+          "frame_tpr": 0.6918577445016378
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.013939,
+        "calibration": {
+          "normal_video_fpr": 0.049898666317991634,
+          "video_tpr": 0.9135802469135802,
+          "hysteresis_video_tpr": 0.8518518518518519,
+          "false_alerts_total": 16,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.8242677824267775
+        },
+        "test": {
+          "normal_video_fpr": 0.12697068604507944,
+          "video_tpr": 0.8642857142857143,
+          "hysteresis_video_tpr": 0.8071428571428572,
+          "false_alerts_total": 34,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.653405591821655,
+          "overall_fpr": 0.3238224990268587,
+          "frame_tpr": 0.7798315395414132
+        }
+      },
+      {
+        "smooth_window": 1,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000588,
+        "calibration": {
+          "normal_video_fpr": 0.09978098849372385,
+          "video_tpr": 0.9629629629629629,
+          "hysteresis_video_tpr": 0.9506172839506173,
+          "false_alerts_total": 22,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.883368200836819
+        },
+        "test": {
+          "normal_video_fpr": 0.24799852198546618,
+          "video_tpr": 0.9142857142857143,
+          "hysteresis_video_tpr": 0.8714285714285714,
+          "false_alerts_total": 46,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 7.6487252124645915,
+          "overall_fpr": 0.4422148695990658,
+          "frame_tpr": 0.8406644829199813
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.01,
+        "threshold": 0.533916,
+        "calibration": {
+          "normal_video_fpr": 0.009986270920502091,
+          "video_tpr": 0.8271604938271605,
+          "hysteresis_video_tpr": 0.7530864197530864,
+          "false_alerts_total": 8,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 1.4121338912133887
+        },
+        "test": {
+          "normal_video_fpr": 0.06966683089050375,
+          "video_tpr": 0.7714285714285715,
+          "hysteresis_video_tpr": 0.7142857142857143,
+          "false_alerts_total": 28,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 4.655745781500186,
+          "overall_fpr": 0.2217691708836123,
+          "frame_tpr": 0.6256434253626579
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.02,
+        "threshold": 0.22446,
+        "calibration": {
+          "normal_video_fpr": 0.01984178870292887,
+          "video_tpr": 0.8888888888888888,
+          "hysteresis_video_tpr": 0.8395061728395061,
+          "false_alerts_total": 16,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 2.8242677824267775
+        },
+        "test": {
+          "normal_video_fpr": 0.08535533932750339,
+          "video_tpr": 0.7857142857142857,
+          "hysteresis_video_tpr": 0.7571428571428571,
+          "false_alerts_total": 31,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.1545756866609205,
+          "overall_fpr": 0.25688984040482676,
+          "frame_tpr": 0.6964202152550304
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.05,
+        "threshold": 0.014762,
+        "calibration": {
+          "normal_video_fpr": 0.04978425732217573,
+          "video_tpr": 0.9135802469135802,
+          "hysteresis_video_tpr": 0.9012345679012346,
+          "false_alerts_total": 19,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 3.3538179916317983
+        },
+        "test": {
+          "normal_video_fpr": 0.12595455105308537,
+          "video_tpr": 0.8642857142857143,
+          "hysteresis_video_tpr": 0.8285714285714286,
+          "false_alerts_total": 35,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 5.819682226875233,
+          "overall_fpr": 0.3238127676138575,
+          "frame_tpr": 0.7839260645765092
+        }
+      },
+      {
+        "smooth_window": 3,
+        "target_normal_fpr": 0.1,
+        "threshold": 0.000642,
+        "calibration": {
+          "normal_video_fpr": 0.09981367677824268,
+          "video_tpr": 0.9629629629629629,
+          "hysteresis_video_tpr": 0.9506172839506173,
+          "false_alerts_total": 24,
+          "normal_hours": 5.665,
+          "false_alerts_per_hour": 4.236401673640167
+        },
+        "test": {
+          "normal_video_fpr": 0.2470747629018352,
+          "video_tpr": 0.9142857142857143,
+          "hysteresis_video_tpr": 0.8928571428571429,
+          "false_alerts_total": 48,
+          "normal_hours": 6.014,
+          "false_alerts_per_hour": 7.9812784825717475,
+          "overall_fpr": 0.4414947450369794,
+          "frame_tpr": 0.842536265793168
+        }
+      }
+    ],
+    "ckpt": "weights/mobilenet_gru_mil.pt",
+    "model": "mobilenet_gru_mil"
+  }
+}
