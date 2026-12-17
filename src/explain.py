@@ -417,7 +417,7 @@ def main():
     ap.add_argument("--num_panels", type=int, default=6)
     ap.add_argument("--out_dir", default="results/figures/explain")
     ap.add_argument("--device")
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args()
 
     cfg = load_config(args.config, args.set)

@@ -73,7 +73,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
     ap.add_argument("--ckpt", help="cls-mode checkpoint; empty = Kinetics-pretrained backbone")
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--splits", nargs="+", default=["train", "val", "test"])
     ap.add_argument("--out_root", help="default data/features")
     ap.add_argument("--batch_size", type=int, default=64)
@@ -102,7 +102,7 @@ def main():
     nw = cfg["train"].get("num_workers", 4) if args.num_workers is None else args.num_workers
     for split in args.splits:
         extract_split(cfg, backbone, split, out, device, args.batch_size, nw, args.overwrite, args.limit_videos, store)
-    print(f"Xong -> {out}")
+    print(f"Done -> {out}")
 
 
 if __name__ == "__main__":

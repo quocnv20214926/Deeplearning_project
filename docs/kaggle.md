@@ -3,7 +3,7 @@
 Notebooks: [`kaggle_tv3_train.ipynb`](../notebooks/kaggle_tv3_train.ipynb) (full TV3 pipeline),
 [`kaggle_tv3_finish.ipynb`](../notebooks/kaggle_tv3_finish.ipynb) (ablations, thresholds, explainability in one run),
 [`kaggle_tv3_recalibrate.ipynb`](../notebooks/kaggle_tv3_recalibrate.ipynb) (threshold + Grad-CAM for the val-selected MIL head),
-[`kaggle_fallback_models.ipynb`](../notebooks/kaggle_fallback_models.ipynb) (train + evaluate M1 / B0 / M2 / M4).
+[`kaggle_fallback_A.ipynb`](../notebooks/kaggle_fallback_A.ipynb) / [`kaggle_fallback_B.ipynb`](../notebooks/kaggle_fallback_B.ipynb) (train + evaluate M4 + M1 / B0), [`kaggle_final_extras.ipynb`](../notebooks/kaggle_final_extras.ipynb) (RWF-2000 + demo video).
 
 ## 1. Create the Kaggle notebook
 1. kaggle.com → **Create → New Notebook** → **File → Import Notebook** → pick one of the notebooks above.

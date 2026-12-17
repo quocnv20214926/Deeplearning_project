@@ -190,7 +190,7 @@ def train_mil(cfg, fdir, device="cpu", tag=None, out_dir=None, results_dir=None,
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--features", help="feature folder (default data/features/<model>)")
     ap.add_argument("--tag")
     ap.add_argument("--iterations", type=int)

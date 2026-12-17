@@ -246,7 +246,7 @@ def fit(cfg, model, train_loader, val_loader, val_video_ids, device, out_dir="we
             print(f"Early stopping: {monitor} did not improve for {bad} epochs")
             break
     logger.finish()
-    print(f"Xong. Best {monitor} = {best:.4f} -> {best_path}")
+    print(f"Done. Best {monitor} = {best:.4f} -> {best_path}")
     return best_path, best
 
 

@@ -87,7 +87,7 @@ def bench_onnx(path, shape, warmup, iters, device):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--ckpt", help="optional: speed/VRAM do not depend on the weights; with a ckpt the file size is also reported")
     ap.add_argument("--mode", choices=["cls", "mil"], default="cls")
     ap.add_argument("--precision", choices=["fp32", "fp16", "onnx"], default="fp32")

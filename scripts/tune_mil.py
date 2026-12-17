@@ -120,7 +120,7 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--features", help="feature folder (default data/features/<model>)")
     ap.add_argument("--preset", choices=list(PRESETS), default="ablation")
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--tag", help="result name prefix (default: model name)")
     ap.add_argument("--iterations", type=int)
     ap.add_argument("--out_dir", default=str(ROOT / "weights"))

@@ -99,7 +99,7 @@ def main():
         w.writerows(rows)
 
     nf = np.array([r["n_frames"] for r in rows])
-    print(f"\nXong: {len(rows)} clip ({sum(r['label'] for r in rows)} Fight) -> {dst/'test_list.csv'}")
+    print(f"\nDone: {len(rows)} clips ({sum(r['label'] for r in rows)} Fight) -> {dst/'test_list.csv'}")
     print(f"Frames/clip after sampling: min={nf.min()} median={int(np.median(nf))} max={nf.max()}")
     short = int((nf < args.clip_len).sum())
     if short:

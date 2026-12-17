@@ -57,7 +57,7 @@ def main():
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--precisions", nargs="+", default=["fp32", "fp16", "onnx"], choices=["fp32", "fp16", "onnx"])
     ap.add_argument("--onnx_pattern", default="weights/onnx/{tag}_{mode}.onnx")
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--device")
     ap.add_argument("--no_eval", action="store_true")
     ap.add_argument("--force", action="store_true")

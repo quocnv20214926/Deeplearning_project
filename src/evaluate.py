@@ -205,7 +205,7 @@ def main():
             ap.error("--ckpt is required (or use --dummy)")
         t0 = time.time()
         scores, labels, vclass, ti, pi, normal = run_model_eval(cfg, args)
-        print(f"Inference xong sau {time.time() - t0:.0f}s")
+        print(f"Inference finished in {time.time() - t0:.0f}s")
 
     res = evaluate_scores(scores, labels, vclass, cfg["eval"]["fpr_threshold"], normal, ti, pi)
     res.update({"model": tag, "mode": args.mode, "ckpt": args.ckpt, "stride": args.stride,

@@ -292,7 +292,7 @@ def update_shared_thresholds_file(out_tables_dir: Path, tag: str, report: dict) 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default="configs/m3_swin3d.yaml")
-    ap.add_argument("--set", nargs="*", default=[], metavar="KHOA=GIA_TRI")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--ckpt", help="MIL checkpoint (weights/<model>_mil.pt) when running from val features")
     ap.add_argument("--features", help="feature folder (containing val/ and test/)")
     ap.add_argument("--predictions", help="test score .npz file (diagnostic mode)")
